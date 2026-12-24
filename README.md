@@ -1,70 +1,87 @@
+![Inkwell](docs/images/banner.png)
+
 # Inkwell
 
-A small system-wide AI writing tool for macOS 14+, powered by Gemini.
+AI writing help in any Mac app. Select text, press **⌃⌥Space**, pick what to do.
+Native Swift, no third-party dependencies, no telemetry.
 
-## Build and run
+## Features
 
-Needs only the Xcode Command Line Tools.
+- **Edit in place:** Proofread, Rewrite, Concise, Friendly, Professional, 3 Options, or your own instruction
+- **Show changes** before you replace, then **Refine** or **Explain** the result
+- **Translate** into 16 languages
+- **Summarize, Key Points, Table, Draft Reply**, with follow-up questions
+- **Quick Chat** when nothing is selected
+- **Custom commands**, a shortcut per action, a tone per app and a personal dictionary
+- **Gemini** (picks a Flash-Lite model automatically) or **Ollama** for offline use
+- **History**, off by default and stored only on your Mac
+
+## Screenshots
+
+Screens are drawn by the app with sample text.
+
+| Action bar | Show changes |
+|---|---|
+| ![Action bar](docs/images/action-bar.png) | ![Show changes](docs/images/show-changes.png) |
+| **Three options** | **Summary with follow-up** |
+| ![Options](docs/images/options.png) | ![Summary](docs/images/summary.png) |
+
+<img src="docs/images/settings.png" alt="Settings" width="420">
+
+## Install
+
+Download the `.dmg` from [Releases](https://github.com/BalaXDA/inkwell/releases)
+and drag Inkwell into Applications. It is not notarized, so on first launch open
+**System Settings → Privacy & Security** and choose **Open Anyway**.
+
+To build it yourself:
+
+Needs macOS 14 or later. Building needs only the Xcode Command Line Tools.
 
 ```bash
-scripts/build-app.sh
-open build/Inkwell.app
+scripts/setup-signing.sh   # once: keeps permissions across rebuilds
+scripts/install.sh         # build and install into Applications
 ```
 
-Run tests with `swift test`.
-
-To install into Applications, run `scripts/install.sh`. To make a `.dmg`, run
-`scripts/package.sh` (see the script for notarizing).
-
-Update checks appear in the menu once `InkwellUpdateRepo` in
-`Resources/Info.plist` names a GitHub repository with releases.
+`scripts/package.sh` makes a `.dmg`. It is not notarized unless you have an
+Apple Developer account (see the script).
 
 ## Setup
 
-1. In Settings, grant Accessibility access.
-2. Paste a [Gemini API key](https://aistudio.google.com/apikey) and click **Save Key**.
-
-Run `scripts/setup-signing.sh` once so macOS keeps the Accessibility permission
-across rebuilds. Without it, you may need to remove Inkwell from the list and
-add it back after each build.
+1. Grant Accessibility access when asked.
+2. Paste a [Gemini API key](https://aistudio.google.com/apikey) in Settings, or
+   install [Ollama](https://ollama.com/download), run `ollama pull llama3.2` and
+   choose Ollama.
 
 ## Use
 
-Press **⌃⌥Space** (changeable in Settings).
-
-- With text selected: pick an action or type an instruction. **↩** replaces the
-  selection, **Esc** cancels, **⌘Z** undoes in the target app.
-- With nothing selected: Quick Chat.
-- Summarize, Key Points and Table open a window you can ask follow-ups in.
-
-## More
-
-- **Show changes** marks removed and added words before you replace.
-- **Refine** a result by typing what to change under it.
-- **Shortcuts per action** run an action directly (Settings → Actions).
-- **Translate**, a personal dictionary and a tone per app are under Settings → Writing.
-- **History** is off by default, keeps 50 results and stays on your Mac.
-- **Auto model** picks the newest `flash-lite` from Google's list. The list does
-  not say what is free, and projects with billing enabled are charged.
-
-- **3 Options**, **Draft Reply**, **Explain** and a translate (globe) menu.
-- **Offline:** install [Ollama](https://ollama.com/download), run
-  `ollama pull llama3.2`, then choose Ollama in Settings. Text stays on your Mac.
+With text selected, pick an action. **↩** replaces, **Esc** cancels, **⌘Z** undoes.
 
 ## Privacy
 
-- No telemetry. The API key is stored in your Keychain.
-- On Google's free tier, your content is used to improve their products.
-- Text is sent to Google only when you pick an action or send a message.
-- Inline edits are sent with `store: false`. Summaries and chats use
-  `store: true` so follow-ups work, which means Google retains them for a
-  limited time (1 day on the free tier, 55 days on paid).
+- The API key is stored in your Keychain.
+- With Gemini, text is sent to Google only when you pick an action or send a
+  message. On the free tier, Google uses it to improve its products.
+- Inline edits are sent with `store: false`. Summaries and chats are stored by
+  Google for a limited time so follow-ups work.
+- With Ollama, text stays on your Mac.
 
 ## Limitations
 
 - Formatting is kept for bold, italics and links where the app copies rich text.
   Lists and some apps fall back to plain text.
-- Apps without Accessibility text support are handled through the clipboard
-  (⌘C / ⌘V). Only its contents are restored afterwards.
-- Some editors copy the whole line on ⌘C with no selection, so the action panel
-  may appear there instead of Quick Chat.
+- Some editors copy the whole line on ⌘C with no selection, so the action bar may
+  appear instead of Quick Chat.
+
+## Development
+
+```bash
+swift test
+swift run Inkwell --screenshots docs/images && swift scripts/make-banner.swift
+```
+
+Manual checks are listed in [docs/TESTING.md](docs/TESTING.md).
+
+## License
+
+MIT, see [LICENSE](LICENSE).

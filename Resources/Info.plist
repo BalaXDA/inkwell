@@ -24,7 +24,7 @@
 	<string>AppIcon</string>
 	<!-- "owner/name" of the GitHub repository with releases; empty hides update checks. -->
 	<key>InkwellUpdateRepo</key>
-	<string></string>
+	<string>BalaXDA/inkwell</string>
 	<key>LSMinimumSystemVersion</key>
 	<string>14.0</string>
 	<key>LSUIElement</key>
