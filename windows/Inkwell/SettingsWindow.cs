@@ -286,7 +286,7 @@ public class SettingsWindow : Window
             }
             catch (Exception error) { status.Text = $"Couldn't check: {error.Message}"; }
         });
-        var logo = new System.Windows.Controls.Image { Source = Ui.Icon(), Width = 64, Height = 64, Margin = new Thickness(0, 0, 14, 0) };
+        var logo = new System.Windows.Controls.Image { Source = Ui.Logo(), Width = 64, Height = 64, Margin = new Thickness(0, 0, 14, 0) };
         return Ui.Column(
             Ui.Row(logo, Ui.Column(Ui.Text("Inkwell", 20, bold: true), Ui.Text($"Version {App.Version}", 13, Ui.Muted), Ui.Text("AI writing help in any app.", 13, Ui.Muted))),
             Heading("Updates"), Ui.Row(check, download), status,

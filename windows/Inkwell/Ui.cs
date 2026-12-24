@@ -37,6 +37,9 @@ internal static class Ui
         return panel;
     }
 
+    /// <summary>The largest size in the icon, for showing the logo at full quality.</summary>
+    public static System.Windows.Media.Imaging.BitmapFrame Logo() => Icon().Decoder.Frames.OrderByDescending(frame => frame.PixelWidth).First();
+
     public static System.Windows.Media.Imaging.BitmapFrame Icon() => System.Windows.Media.Imaging.BitmapFrame.Create(
         typeof(Ui).Assembly.GetManifestResourceStream("app.ico")!,
         System.Windows.Media.Imaging.BitmapCreateOptions.None, System.Windows.Media.Imaging.BitmapCacheOption.OnLoad);
