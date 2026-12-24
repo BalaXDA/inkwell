@@ -1,7 +1,7 @@
 import AppKit
 
 @MainActor
-final class AppDelegate: NSObject, NSApplicationDelegate {
+final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuItemValidation {
     private var coordinator: AppCoordinator?
     private var statusItem: NSStatusItem?
 
@@ -32,6 +32,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         let settingsItem = NSMenuItem(title: "Settings…", action: #selector(openSettings), keyEquivalent: ",")
         let quitItem = NSMenuItem(title: "Quit Inkwell", action: #selector(quit), keyEquivalent: "q")
         menu.addItem(chatItem)
+        menu.addItem(NSMenuItem(title: "Undo Last Replacement", action: #selector(undoReplacement), keyEquivalent: ""))
         menu.addItem(settingsItem)
         let repository = Bundle.main.object(forInfoDictionaryKey: "InkwellUpdateRepo") as? String ?? ""
         if !repository.isEmpty {
@@ -56,6 +57,14 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
 
     @objc private func checkForUpdates() {
         coordinator?.checkForUpdates()
+    }
+
+    func validateMenuItem(_ item: NSMenuItem) -> Bool {
+        item.action != #selector(undoReplacement) || coordinator?.canUndo == true
+    }
+
+    @objc private func undoReplacement() {
+        coordinator?.undoLastReplacement()
     }
 
     @objc private func quit() {

@@ -14,6 +14,7 @@ final class ActionPanelController {
     private let preferences: Preferences
     private let history: HistoryStore
     private var lastRequest: (instruction: String, input: String)?
+    private let onReplaced: (pid_t) -> Void
     private var panel: FloatingPanel?
     private var state: ActionPanelState?
     private var context: SelectionContext?
@@ -27,7 +28,8 @@ final class ActionPanelController {
         makeProvider: @escaping () throws -> LLMProvider,
         onSummary: @escaping (WritingAction, String) -> Void,
         onOpenSettings: @escaping () -> Void,
-        onExplain: @escaping (String, String) -> Void
+        onExplain: @escaping (String, String) -> Void,
+        onReplaced: @escaping (pid_t) -> Void
     ) {
         self.accessibility = accessibility
         self.preferences = preferences
@@ -36,6 +38,7 @@ final class ActionPanelController {
         self.onSummary = onSummary
         self.onOpenSettings = onOpenSettings
         self.onExplain = onExplain
+        self.onReplaced = onReplaced
     }
 
     /// Shows the panel; `immediately` runs that action without waiting for a click.
@@ -209,6 +212,8 @@ final class ActionPanelController {
                 alert.informativeText = failure.message
                 NSApp.activate(ignoringOtherApps: true)
                 alert.runModal()
+            } else {
+                onReplaced(context.pid)
             }
         }
     }

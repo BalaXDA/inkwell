@@ -22,11 +22,14 @@ final class AppCoordinator: NSObject, NSWindowDelegate {
         makeProvider: { [unowned self] in try makeProvider() },
         onSummary: { [unowned self] action, text in openSummary(action, text: text) },
         onOpenSettings: { [unowned self] in showSettings() },
-        onExplain: { [unowned self] original, result in explain(original: original, result: result) }
+        onExplain: { [unowned self] original, result in explain(original: original, result: result) },
+        onReplaced: { [unowned self] pid in lastReplacedPID = pid }
     )
 
     private var settingsWindow: NSWindow?
     private var welcomeWindow: NSWindow?
+    private var lastReplacedPID: pid_t?
+    var canUndo: Bool { lastReplacedPID != nil }
     private var chatWindows: [NSWindow: ChatSession] = [:]
     private var isCapturing = false
 
@@ -42,6 +45,12 @@ final class AppCoordinator: NSObject, NSWindowDelegate {
             showSettings()
         }
         Task { _ = try? await refreshModels() }
+    }
+
+    func undoLastReplacement() {
+        guard let pid = lastReplacedPID else { return }
+        lastReplacedPID = nil
+        Task { await accessibility.undo(in: pid) }
     }
 
     func openQuickChat() {
