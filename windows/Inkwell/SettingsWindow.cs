@@ -227,6 +227,8 @@ public class SettingsWindow : Window
         var language = new ComboBox { ItemsSource = Actions.Languages, SelectedItem = settings.Language };
         language.SelectionChanged += (_, _) => { settings.Language = (string)language.SelectedItem; app.Save(); };
         var page = Ui.Column(Heading("Translate to"), language,
+            Heading("Formatting"),
+            Check("Keep bold, italics and links", settings.KeepFormatting, value => settings.KeepFormatting = value),
             Heading("Personal dictionary"), Ui.Text("Names and terms, separated by commas.", 12, Ui.Muted),
             Field(settings.Dictionary, value => settings.Dictionary = value, true),
             Heading("Tone per app"));

@@ -16,6 +16,15 @@ public class App : Application
     private SettingsWindow? settingsWindow;
     private bool capturing;
 
+    private Forms.ToolStripItem? undo;
+    private SelectionContext? lastReplaced;
+
+    public SelectionContext? LastReplaced
+    {
+        get => lastReplaced;
+        set { lastReplaced = value; if (undo is not null) undo.Enabled = value is not null; }
+    }
+
     public Settings Settings { get; }
     public List<HistoryEntry> History { get; }
 
@@ -50,6 +59,13 @@ public class App : Application
         };
         var menu = new Forms.ContextMenuStrip();
         menu.Items.Add("Open Chat", null, (_, _) => OpenChat("Inkwell Chat", Prompts.ChatSystem));
+        undo = menu.Items.Add("Undo Last Replacement", null, async (_, _) =>
+        {
+            if (LastReplaced is not { } context) return;
+            LastReplaced = null;
+            await Selection.Undo(context);
+        });
+        undo.Enabled = false;
         menu.Items.Add("Settings…", null, (_, _) => ShowSettings());
         menu.Items.Add("Check for Updates…", null, (_, _) => CheckForUpdates());
         menu.Items.Add("Quit Inkwell", null, (_, _) => { hotkeys?.Dispose(); tray!.Visible = false; Shutdown(); });

@@ -13,6 +13,13 @@ internal static class SelfTest
         var box = new TextBox { Text = Sample, AcceptsReturn = true };
         var window = new Window { Title = "Inkwell test", Width = 400, Height = 200, Content = box, Topmost = true };
         box.TextChanged += (_, _) => File.WriteAllText(file, box.Text);
+        // Acts like a rich editor: copies HTML and records the HTML pasted back.
+        DataObject.AddCopyingHandler(box, (_, e) =>
+            e.DataObject.SetData(DataFormats.Html, HtmlMerge.ClipboardValue($"<b>{box.SelectedText}</b>")));
+        DataObject.AddPastingHandler(box, (_, e) =>
+        {
+            if (e.SourceDataObject.GetData(DataFormats.Html) is string html) File.WriteAllText(file + ".html", html);
+        });
         window.Loaded += (_, _) => { window.Activate(); box.Focus(); box.SelectAll(); };
         return new Application().Run(window);
     }
@@ -34,11 +41,18 @@ internal static class SelfTest
                 Selection.Copy("keep me");
                 var context = await Selection.Capture();
                 Check(context?.Text == Sample, $"read selection (got '{context?.Text}')");
-                Check(await Selection.Replace(context!, "I have two cats"), "switch back and paste");
+                Check(await Selection.Replace(context!, "I have two cats", true), "switch back and paste");
                 await Task.Delay(500);
                 var text = File.Exists(file) ? File.ReadAllText(file) : "";
                 Check(text == "I have two cats", $"replace selection (got '{text}')");
                 Check(Clipboard.GetText() == "keep me", $"restore clipboard (got '{Clipboard.GetText()}')");
+
+                var html = File.Exists(file + ".html") ? File.ReadAllText(file + ".html") : "";
+                Check(HtmlMerge.Fragment(html) == "<b>I have two cats</b>", $"keep formatting (got '{HtmlMerge.Fragment(html)}')");
+
+                await Selection.Undo(context!);
+                await Task.Delay(500);
+                Check(File.ReadAllText(file) == Sample, $"undo (got '{File.ReadAllText(file)}')");
 
                 Native.SaveKey("selftest-value");
                 Check(Native.ReadKey() == "selftest-value", "Credential Manager");

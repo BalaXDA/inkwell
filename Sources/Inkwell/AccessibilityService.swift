@@ -79,6 +79,15 @@ final class AccessibilityService {
         return value
     }
 
+    /// Sends ⌘Z to the app, undoing the replacement unless more was typed since.
+    func undo(in pid: pid_t) async {
+        guard let app = NSRunningApplication(processIdentifier: pid) else { return }
+        app.activate()
+        try? await Task.sleep(nanoseconds: 200_000_000)
+        guard NSWorkspace.shared.frontmostApplication?.processIdentifier == pid else { return }
+        postCommandKey(6) // Z
+    }
+
     // MARK: - Rich text
 
     /// Pastes `text` with the selection's formatting. Returns false when the

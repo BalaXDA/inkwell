@@ -55,8 +55,10 @@ public class ChatWindow : Window
         var question = Bubble(Ui.Soft);
         question.Text = shown ?? text.Trim();
         question.HorizontalAlignment = HorizontalAlignment.Right;
-        var answer = Bubble(Brushes.White);
-        answer.Text = "…";
+        var answer = new System.Windows.Controls.RichTextBox
+        {
+            IsReadOnly = true, BorderThickness = new Thickness(0), Margin = new Thickness(0, 0, 0, 10), Document = Markdown.Render("…")
+        };
         messages.Children.Add(question);
         messages.Children.Add(answer);
 
@@ -67,7 +69,7 @@ public class ChatWindow : Window
             await foreach (var item in provider.Stream(new LlmRequest(text, system, previous), cancel.Token))
             {
                 if (item.Done) id = item.Id;
-                else answer.Text = reply += item.Text;
+                else answer.Document = Markdown.Render(reply += item.Text);
                 scroll.ScrollToEnd();
             }
             previous = id ?? previous;
@@ -75,7 +77,7 @@ public class ChatWindow : Window
         catch (OperationCanceledException) { }
         catch (Exception error)
         {
-            answer.Text = (reply.Length > 0 ? reply + "\n\n" : "") + "⚠ " + error.Message;
+            answer.Document = Markdown.Render((reply.Length > 0 ? reply + "\n\n" : "") + "⚠ " + error.Message);
             input.Text = shown is null ? text : "";
         }
         busy = false;

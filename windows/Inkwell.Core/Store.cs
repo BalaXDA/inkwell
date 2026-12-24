@@ -19,6 +19,7 @@ public class Settings
     /// <summary>Keyed by action id; "main" opens the panel.</summary>
     public Dictionary<string, Hotkey> Hotkeys { get; set; } = new() { ["main"] = new Hotkey(Mod.Control | Mod.Alt, 0x20) };
     public bool HistoryEnabled { get; set; }
+    public bool KeepFormatting { get; set; } = true;
 
     [System.Text.Json.Serialization.JsonIgnore]
     public string Model => ModelChoice.Length > 0 ? ModelChoice : AutoModel;

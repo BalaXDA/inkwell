@@ -11,7 +11,7 @@ internal static class Screenshots
         public async IAsyncEnumerable<LlmEvent> Stream(LlmRequest request, [System.Runtime.CompilerServices.EnumeratorCancellation] CancellationToken cancel = default)
         {
             await Task.Yield();
-            yield return new LlmEvent("The launch moved to Friday so the team can finish testing.\n\n• Design is approved\n• Two bugs are still open\n• Priya will send the release notes on Thursday");
+            yield return new LlmEvent("**The launch moved to Friday** so the team can finish testing.\n\n- Design is approved\n- Two bugs are still open\n- Priya will send the release notes on Thursday");
             yield return new LlmEvent("", true, "sample");
         }
     }

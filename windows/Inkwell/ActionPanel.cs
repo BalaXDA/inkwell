@@ -213,7 +213,9 @@ public class ActionPanel : Window
         if (!done) return;
         var text = Final();
         Close();
-        if (!await Selection.Replace(context, text))
+        if (await Selection.Replace(context, text, app.Settings.KeepFormatting))
+            app.LastReplaced = context;
+        else
             System.Windows.MessageBox.Show(
                 "Inkwell couldn't switch back to that app. The result is on your clipboard.", "Inkwell");
     }
