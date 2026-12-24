@@ -21,7 +21,10 @@ struct SettingsView: View {
         .padding(.top, 8)
         .frame(width: 520, height: 620)
         .onReceive(timer) { _ in model.refreshPermission() }
-        .task { await model.loadModels() }
+        .task {
+            await model.loadModels()
+            if model.useOllama { await model.loadOllamaModels() }
+        }
     }
 
     private func page<Content: View>(@ViewBuilder _ content: () -> Content) -> some View {
@@ -37,6 +40,24 @@ struct SettingsView: View {
             } else {
                 Text("Inkwell needs Accessibility access to read and replace your selected text.")
                 Button("Grant Access…") { model.requestPermission() }
+            }
+        }
+        Section("Provider") {
+            Picker("Run models with", selection: $model.useOllama) {
+                Text("Google Gemini").tag(false)
+                Text("Ollama (on this Mac)").tag(true)
+            }
+            if model.useOllama {
+                Picker("Local model", selection: $model.ollamaModel) {
+                    if model.ollamaModels.isEmpty { Text("None").tag(model.ollamaModel) }
+                    ForEach(model.ollamaModels, id: \.self) { Text($0).tag($0) }
+                }
+                HStack {
+                    Button("Refresh") { Task { await model.loadOllamaModels() } }
+                    Text(model.ollamaStatus).foregroundStyle(.secondary)
+                    Spacer()
+                    Link("Get Ollama", destination: URL(string: "https://ollama.com/download")!)
+                }
             }
         }
         Section("Gemini") {

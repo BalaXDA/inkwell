@@ -21,10 +21,12 @@ final class AppCoordinator: NSObject, NSWindowDelegate {
         history: history,
         makeProvider: { [unowned self] in try makeProvider() },
         onSummary: { [unowned self] action, text in openSummary(action, text: text) },
-        onOpenSettings: { [unowned self] in showSettings() }
+        onOpenSettings: { [unowned self] in showSettings() },
+        onExplain: { [unowned self] original, result in explain(original: original, result: result) }
     )
 
     private var settingsWindow: NSWindow?
+    private var welcomeWindow: NSWindow?
     private var chatWindows: [NSWindow: ChatSession] = [:]
     private var isCapturing = false
 
@@ -33,7 +35,10 @@ final class AppCoordinator: NSObject, NSWindowDelegate {
         hotkey.onPressed = { [unowned self] id in handleHotkey(actionID: hotkeyActions[id]) }
         let registered = !registerShortcuts().contains(SettingsModel.mainShortcutID)
         let hasKey = (try? keychain.readAPIKey())?.isEmpty == false
-        if !registered || !hasKey || !accessibility.isTrusted(prompt: false) {
+        let needsKey = !preferences.useOllama && !hasKey
+        if needsKey || !accessibility.isTrusted(prompt: false) {
+            showWelcome()
+        } else if !registered {
             showSettings()
         }
         Task { _ = try? await refreshModels() }
@@ -41,6 +46,52 @@ final class AppCoordinator: NSObject, NSWindowDelegate {
 
     func openQuickChat() {
         openChat(title: "Inkwell Chat", systemInstruction: PromptBuilder.chatSystemInstruction)
+    }
+
+    func showWelcome() {
+        if welcomeWindow == nil {
+            let view = WelcomeView(
+                accessibility: accessibility,
+                shortcut: preferences.shortcut.displayString,
+                openSettings: { [unowned self] in showSettings() }
+            )
+            let window = NSWindow(contentViewController: NSHostingController(rootView: view))
+            window.title = "Welcome to Inkwell"
+            window.styleMask = [.titled, .closable]
+            window.isReleasedWhenClosed = false
+            window.center()
+            welcomeWindow = window
+        }
+        NSApp.activate(ignoringOtherApps: true)
+        welcomeWindow?.makeKeyAndOrderFront(nil)
+    }
+
+    func checkForUpdates() {
+        let info = Bundle.main.infoDictionary
+        let repository = info?["InkwellUpdateRepo"] as? String ?? ""
+        let current = info?["CFBundleShortVersionString"] as? String ?? "0"
+        Task {
+            let alert = NSAlert()
+            var page: URL?
+            do {
+                let release = try await UpdateCheck.latestRelease(repository: repository)
+                if UpdateCheck.isNewer(release.version, than: current) {
+                    alert.messageText = "Inkwell \(release.version) is available"
+                    alert.addButton(withTitle: "Download")
+                    alert.addButton(withTitle: "Later")
+                    page = release.page
+                } else {
+                    alert.messageText = "Inkwell is up to date"
+                }
+            } catch {
+                alert.messageText = "Couldn't check for updates"
+                alert.informativeText = error.localizedDescription
+            }
+            NSApp.activate(ignoringOtherApps: true)
+            if alert.runModal() == .alertFirstButtonReturn, let page {
+                NSWorkspace.shared.open(page)
+            }
+        }
     }
 
     func showSettings() {
@@ -140,8 +191,24 @@ final class AppCoordinator: NSObject, NSWindowDelegate {
     }
 
     private func makeProvider() throws -> LLMProvider {
+        if preferences.useOllama {
+            return OllamaProvider(model: preferences.ollamaModel)
+        }
         guard let key = try keychain.readAPIKey(), !key.isEmpty else { throw ProviderError.missingAPIKey }
-        return GeminiProvider(config: GeminiConfig(apiKey: key, model: preferences.model))
+        let primary = GeminiProvider(config: GeminiConfig(apiKey: key, model: preferences.model))
+        guard preferences.modelChoice.isEmpty else { return primary }
+        return FallbackProvider(primary: primary) { [weak self] in
+            _ = try await self?.refreshModels()
+            let model = await self?.preferences.model ?? ModelCatalog.fallback
+            return GeminiProvider(config: GeminiConfig(apiKey: key, model: model))
+        }
+    }
+
+    private func explain(original: String, result: String) {
+        openChat(title: "Explain Changes", systemInstruction: PromptBuilder.summarySystemInstruction)?.send(
+            PromptBuilder.explainInput(original: original, result: result),
+            displayText: "Explain the changes"
+        )
     }
 
     private func openSummary(_ action: WritingAction, text: String) {

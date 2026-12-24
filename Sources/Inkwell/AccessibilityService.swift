@@ -164,13 +164,13 @@ final class AccessibilityService {
 
         // 1. Accessibility on the freshly focused selection, if it still matches.
         if let (element, current) = focusedSelection(), current == context.originalText {
-            if setSelectedText(on: element, to: text) {
+            if await setSelectedText(on: element, to: text) {
                 return nil
             }
         }
 
         // 2. Accessibility on the element captured when the shortcut was pressed.
-        if let element = context.element, setSelectedText(on: element, to: text) {
+        if let element = context.element, await setSelectedText(on: element, to: text) {
             return nil
         }
 
@@ -208,12 +208,26 @@ final class AccessibilityService {
         return value
     }
 
-    private func setSelectedText(on element: AXUIElement, to text: String) -> Bool {
+    private func setSelectedText(on element: AXUIElement, to text: String) async -> Bool {
         var settable = DarwinBoolean(false)
         let check = AXUIElementIsAttributeSettable(element, kAXSelectedTextAttribute as CFString, &settable)
         guard check == .success, settable.boolValue else { return false }
+        let before = stringValue(element, kAXValueAttribute)
+        let selected = stringValue(element, kAXSelectedTextAttribute)
         let status = AXUIElementSetAttributeValue(element, kAXSelectedTextAttribute as CFString, text as CFTypeRef)
-        return status == .success
+        guard status == .success else { return false }
+        if text == selected { return true }
+
+        // Some apps report success without changing anything.
+        try? await Task.sleep(nanoseconds: 150_000_000)
+        if let before, let after = stringValue(element, kAXValueAttribute) {
+            return after != before
+        }
+        return stringValue(element, kAXSelectedTextAttribute) != selected
+    }
+
+    private func stringValue(_ element: AXUIElement, _ attribute: String) -> String? {
+        copyAttribute(element, attribute as CFString) as? String
     }
 
     // MARK: - Clipboard fallback

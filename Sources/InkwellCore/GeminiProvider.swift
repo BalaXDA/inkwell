@@ -94,11 +94,11 @@ public struct GeminiProvider: LLMProvider {
                             completed = true
                         }
                     }
-                    if !completed && receivedText {
-                        continuation.yield(.completed(interactionID: nil))
-                    }
                     if !receivedText {
                         throw ProviderError.emptyResponse
+                    }
+                    if !completed {
+                        throw ProviderError.incomplete
                     }
                     continuation.finish()
                 } catch is CancellationError {
@@ -151,6 +151,9 @@ public struct GeminiProvider: LLMProvider {
             var id: String?
             if let interaction = object["interaction"] as? [String: Any] {
                 id = interaction["id"] as? String
+                if let status = interaction["status"] as? String, status != "completed" {
+                    throw ProviderError.incomplete
+                }
             }
             continuation.yield(.completed(interactionID: id))
             return true

@@ -40,6 +40,17 @@ final class SettingsModel {
     var appTones: [AppTone] {
         didSet { preferences.appTones = appTones }
     }
+    var useOllama: Bool {
+        didSet {
+            preferences.useOllama = useOllama
+            if useOllama { Task { await loadOllamaModels() } }
+        }
+    }
+    var ollamaModel: String {
+        didSet { preferences.ollamaModel = ollamaModel }
+    }
+    private(set) var ollamaModels: [String] = []
+    var ollamaStatus = ""
     var keepFormatting: Bool {
         didSet { preferences.keepFormatting = keepFormatting }
     }
@@ -80,6 +91,8 @@ final class SettingsModel {
         dictionaryText = preferences.dictionaryText
         appTones = preferences.appTones
         keepFormatting = preferences.keepFormatting
+        useOllama = preferences.useOllama
+        ollamaModel = preferences.ollamaModel
         historyEnabled = preferences.historyEnabled
         history = historyStore.entries
         launchAtLogin = SMAppService.mainApp.status == .enabled
@@ -109,6 +122,16 @@ final class SettingsModel {
             modelStatus = ""
         } catch {
             modelStatus = (error as? ProviderError)?.userMessage ?? error.localizedDescription
+        }
+    }
+
+    func loadOllamaModels() async {
+        do {
+            ollamaModels = try await OllamaProvider.installedModels()
+            if !ollamaModels.contains(ollamaModel) { ollamaModel = ollamaModels.first ?? "" }
+            ollamaStatus = ollamaModels.isEmpty ? "No models yet. Run: ollama pull llama3.2" : ""
+        } catch {
+            ollamaStatus = "Ollama isn't running."
         }
     }
 
@@ -181,6 +204,7 @@ final class SettingsModel {
 
     func refreshPermission() {
         trusted = accessibility.isTrusted(prompt: false)
+        if history != historyStore.entries { history = historyStore.entries }
     }
 
     func requestPermission() {

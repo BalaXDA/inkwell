@@ -76,6 +76,14 @@ public enum BuiltInActions {
             instruction: "Rewrite the text in a clear, polished, and professional tone while keeping its meaning. Remove slang and casual phrasing.",
             kind: .inline,
             isBuiltIn: true
+        ),
+        WritingAction(
+            id: RewriteOptions.actionID,
+            name: "3 Options",
+            symbol: "square.stack",
+            instruction: "Write three different improved versions of the text, keeping its meaning. Separate the versions with a line containing only ---. Do not number or label them.",
+            kind: .inline,
+            isBuiltIn: true
         )
     ]
 
@@ -101,6 +109,14 @@ public enum BuiltInActions {
             name: "Table",
             symbol: "tablecells",
             instruction: "Convert the content into a clear, well-structured Markdown table with a header row and concise cells. Choose columns that best organize the information.",
+            kind: .summary,
+            isBuiltIn: true
+        ),
+        WritingAction(
+            id: "builtin.reply",
+            name: "Draft Reply",
+            symbol: "arrowshape.turn.up.left",
+            instruction: "The content is a message the user received. Draft a reply to it in the same language and a matching tone. Output only the reply. Do not invent facts, dates or commitments; use a [placeholder] where the user must decide.",
             kind: .summary,
             isBuiltIn: true
         )

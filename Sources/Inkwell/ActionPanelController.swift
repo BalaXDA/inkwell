@@ -9,6 +9,7 @@ final class ActionPanelController {
     private let makeProvider: () throws -> LLMProvider
     private let onSummary: (WritingAction, String) -> Void
     private let onOpenSettings: () -> Void
+    private let onExplain: (_ original: String, _ result: String) -> Void
 
     private let preferences: Preferences
     private let history: HistoryStore
@@ -25,7 +26,8 @@ final class ActionPanelController {
         history: HistoryStore,
         makeProvider: @escaping () throws -> LLMProvider,
         onSummary: @escaping (WritingAction, String) -> Void,
-        onOpenSettings: @escaping () -> Void
+        onOpenSettings: @escaping () -> Void,
+        onExplain: @escaping (String, String) -> Void
     ) {
         self.accessibility = accessibility
         self.preferences = preferences
@@ -33,6 +35,7 @@ final class ActionPanelController {
         self.makeProvider = makeProvider
         self.onSummary = onSummary
         self.onOpenSettings = onOpenSettings
+        self.onExplain = onExplain
     }
 
     /// Shows the panel; `immediately` runs that action without waiting for a click.
@@ -56,6 +59,7 @@ final class ActionPanelController {
             },
             onStop: { [weak self] in self?.stop() },
             onRefine: { [weak self] in self?.refine() },
+            onExplain: { [weak self] in self?.explain() },
             onClose: { [weak self] in self?.close() },
             onOpenSettings: { [weak self] in
                 self?.close()
@@ -97,6 +101,9 @@ final class ActionPanelController {
             return
         }
 
+        if action.id.hasPrefix(Translation.actionID) {
+            preferences.translationLanguage = String(action.name.dropFirst("Translate to ".count))
+        }
         state.activeAction = action
         let tone = context.flatMap { context in
             preferences.appTones.first { $0.bundleID == context.bundleID }?.tone
@@ -112,9 +119,11 @@ final class ActionPanelController {
         let change = state.refineText.trimmingCharacters(in: .whitespacesAndNewlines)
         guard !change.isEmpty else { return }
         state.refineText = ""
+        let current = state.finalText
+        state.activeAction = WritingAction(name: "Refined", symbol: "sparkles", instruction: change, kind: .inline)
         generate(
             instruction: last.instruction,
-            input: PromptBuilder.inlineInput(instruction: change, text: state.resultText)
+            input: PromptBuilder.inlineInput(instruction: change, text: current)
         )
     }
 
@@ -123,6 +132,7 @@ final class ActionPanelController {
         task?.cancel()
         lastRequest = (instruction, input)
         state.resultText = ""
+        state.selectedOption = 0
         state.phase = .streaming
 
         let request = LLMRequest(systemInstruction: instruction, input: input, store: false)
@@ -172,15 +182,23 @@ final class ActionPanelController {
         state?.phase = .choosing
     }
 
+    private func explain() {
+        guard let state, state.phase == .done else { return }
+        let original = state.selection
+        let result = state.finalText
+        close()
+        onExplain(original, result)
+    }
+
     private func copyResult() {
-        guard let text = state?.resultText, !text.isEmpty else { return }
+        guard let text = state?.finalText, !text.isEmpty else { return }
         NSPasteboard.general.clearContents()
         NSPasteboard.general.setString(text, forType: .string)
     }
 
     private func replace() {
         guard let state, state.phase == .done, !state.resultText.isEmpty, let context else { return }
-        let text = state.resultText
+        let text = state.finalText
         let keepFormatting = preferences.keepFormatting
         close()
         Task {

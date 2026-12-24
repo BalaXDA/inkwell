@@ -33,6 +33,10 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         let quitItem = NSMenuItem(title: "Quit Inkwell", action: #selector(quit), keyEquivalent: "q")
         menu.addItem(chatItem)
         menu.addItem(settingsItem)
+        let repository = Bundle.main.object(forInfoDictionaryKey: "InkwellUpdateRepo") as? String ?? ""
+        if !repository.isEmpty {
+            menu.addItem(NSMenuItem(title: "Check for Updates…", action: #selector(checkForUpdates), keyEquivalent: ""))
+        }
         menu.addItem(.separator())
         menu.addItem(quitItem)
         for menuItem in menu.items where menuItem.action != nil {
@@ -48,6 +52,10 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
 
     @objc private func openSettings() {
         coordinator?.showSettings()
+    }
+
+    @objc private func checkForUpdates() {
+        coordinator?.checkForUpdates()
     }
 
     @objc private func quit() {

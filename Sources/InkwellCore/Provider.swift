@@ -48,6 +48,7 @@ public enum ProviderError: LocalizedError, Equatable, Sendable {
     case network(String)
     case server(String)
     case emptyResponse
+    case incomplete
 
     public var errorDescription: String? { userMessage }
 
@@ -77,7 +78,9 @@ public enum ProviderError: LocalizedError, Equatable, Sendable {
         case .server(let message):
             return "Gemini reported an error: \(message)"
         case .emptyResponse:
-            return "Gemini returned an empty response. Try again."
+            return "The model returned an empty response. Try again."
+        case .incomplete:
+            return "The reply was cut off before it finished. Try again."
         }
     }
 }

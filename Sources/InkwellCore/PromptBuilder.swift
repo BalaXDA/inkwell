@@ -63,6 +63,8 @@ public enum PromptBuilder {
             return "Summarize the selected text"
         case "builtin.keypoints":
             return "Extract key points from the selected text"
+        case "builtin.reply":
+            return "Draft a reply to the selected message"
         case "builtin.table":
             return "Turn the selected text into a table"
         default:

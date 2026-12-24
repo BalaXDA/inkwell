@@ -10,6 +10,7 @@ struct ActionPanelCallbacks {
     var onRetry: () -> Void
     var onStop: () -> Void
     var onRefine: () -> Void
+    var onExplain: () -> Void
     var onClose: () -> Void
     var onOpenSettings: () -> Void
 }
@@ -71,7 +72,18 @@ struct ActionPanelView: View {
             .frame(maxHeight: 126)
             .fixedSize(horizontal: false, vertical: true)
 
-            customField
+            HStack(spacing: 8) {
+                customField
+                Menu {
+                    ForEach(Translation.languages, id: \.self) { language in
+                        Button(language) { callbacks.onAction(Translation.action(to: language)) }
+                    }
+                } label: {
+                    Image(systemName: "globe")
+                }
+                .fixedSize()
+                .help("Translate to another language")
+            }
         }
         .padding(14)
     }
@@ -207,8 +219,10 @@ struct ActionPanelView: View {
                     case .failed(let message, let needsSettings):
                         failureView(message: message, needsSettings: needsSettings)
                     default:
-                        if state.resultText.isEmpty {
-                            Text(state.phase == .streaming ? "Waiting for Gemini…" : "Nothing to show.")
+                        if state.phase == .done, state.options.count > 1 {
+                            optionsList
+                        } else if state.resultText.isEmpty {
+                            Text(state.phase == .streaming ? "Waiting for a reply…" : "Nothing to show.")
                                 .font(.system(size: 13))
                                 .foregroundStyle(.secondary)
                                 .frame(maxWidth: .infinity, alignment: .leading)
@@ -232,6 +246,26 @@ struct ActionPanelView: View {
             footer
         }
         .padding(14)
+    }
+
+    private var optionsList: some View {
+        VStack(spacing: 8) {
+            ForEach(Array(state.options.enumerated()), id: \.offset) { index, option in
+                Button {
+                    state.selectedOption = index
+                } label: {
+                    Text(option)
+                        .font(.system(size: 13))
+                        .multilineTextAlignment(.leading)
+                        .frame(maxWidth: .infinity, alignment: .leading)
+                        .padding(9)
+                        .background(RoundedRectangle(cornerRadius: 9).fill(
+                            state.selectedOption == index ? Color.accentColor.opacity(0.16) : Color.primary.opacity(0.05)))
+                        .contentShape(Rectangle())
+                }
+                .buttonStyle(.plain)
+            }
+        }
     }
 
     private var resultText: Text {
@@ -307,11 +341,16 @@ struct ActionPanelView: View {
                 }
                 .buttonStyle(.bordered)
                 .controlSize(.small)
-                Button(state.showChanges ? "Hide Changes" : "Show Changes") {
-                    state.showChanges.toggle()
+                if state.options.count < 2 {
+                    Button(state.showChanges ? "Hide Changes" : "Changes") {
+                        state.showChanges.toggle()
+                    }
+                    .buttonStyle(.bordered)
+                    .controlSize(.small)
                 }
-                .buttonStyle(.bordered)
-                .controlSize(.small)
+                Button("Explain") { callbacks.onExplain() }
+                    .buttonStyle(.bordered)
+                    .controlSize(.small)
                 Spacer()
                 Button("Close") { callbacks.onClose() }
                     .buttonStyle(.bordered)

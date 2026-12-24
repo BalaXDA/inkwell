@@ -20,6 +20,17 @@ final class ActionPanelState {
     var phase: Phase = .choosing
     var showChanges = true
     var refineText = ""
+    var selectedOption = 0
+
+    var options: [String] {
+        activeAction?.id == RewriteOptions.actionID ? RewriteOptions.parse(resultText) : []
+    }
+
+    /// The text that Replace and Copy use.
+    var finalText: String {
+        let options = options
+        return options.indices.contains(selectedOption) ? options[selectedOption] : resultText
+    }
 
     var selectionSnippet: String {
         PromptBuilder.snippet(of: selection, limit: 160)

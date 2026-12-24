@@ -13,6 +13,12 @@ open build/Inkwell.app
 
 Run tests with `swift test`.
 
+To install into Applications, run `scripts/install.sh`. To make a `.dmg`, run
+`scripts/package.sh` (see the script for notarizing).
+
+Update checks appear in the menu once `InkwellUpdateRepo` in
+`Resources/Info.plist` names a GitHub repository with releases.
+
 ## Setup
 
 1. In Settings, grant Accessibility access.
@@ -40,6 +46,10 @@ Press **⌃⌥Space** (changeable in Settings).
 - **History** is off by default, keeps 50 results and stays on your Mac.
 - **Auto model** picks the newest `flash-lite` from Google's list. The list does
   not say what is free, and projects with billing enabled are charged.
+
+- **3 Options**, **Draft Reply**, **Explain** and a translate (globe) menu.
+- **Offline:** install [Ollama](https://ollama.com/download), run
+  `ollama pull llama3.2`, then choose Ollama in Settings. Text stays on your Mac.
 
 ## Privacy
 

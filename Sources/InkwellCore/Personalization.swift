@@ -88,6 +88,16 @@ extension Preferences {
         set { defaults.set(newValue, forKey: "keepFormatting") }
     }
 
+    public var useOllama: Bool {
+        get { defaults.bool(forKey: "useOllama") }
+        set { defaults.set(newValue, forKey: "useOllama") }
+    }
+
+    public var ollamaModel: String {
+        get { defaults.string(forKey: "ollamaModel") ?? "" }
+        set { defaults.set(newValue, forKey: "ollamaModel") }
+    }
+
     private func decode<T: Decodable>(_ key: String) -> T? {
         defaults.data(forKey: key).flatMap { try? JSONDecoder().decode(T.self, from: $0) }
     }

@@ -23,6 +23,7 @@ APP_DIR="build/Inkwell.app"
 rm -rf "$APP_DIR"
 mkdir -p "$APP_DIR/Contents/MacOS" "$APP_DIR/Contents/Resources"
 cp "$BIN_DIR/Inkwell" "$APP_DIR/Contents/MacOS/Inkwell"
+cp "Resources/AppIcon.icns" "$APP_DIR/Contents/Resources/"
 cp "Resources/Info.plist" "$APP_DIR/Contents/Info.plist"
 printf 'APPL????' > "$APP_DIR/Contents/PkgInfo"
 
