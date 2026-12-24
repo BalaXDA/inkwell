@@ -98,6 +98,22 @@ extension Preferences {
         set { defaults.set(newValue, forKey: "ollamaModel") }
     }
 
+    public var autoUpdateCheck: Bool {
+        get { defaults.object(forKey: "autoUpdateCheck") as? Bool ?? true }
+        set { defaults.set(newValue, forKey: "autoUpdateCheck") }
+    }
+
+    public var lastUpdateCheck: Date? {
+        get { defaults.object(forKey: "lastUpdateCheck") as? Date }
+        set { defaults.set(newValue, forKey: "lastUpdateCheck") }
+    }
+
+    /// The newest version the user was already told about.
+    public var notifiedVersion: String {
+        get { defaults.string(forKey: "notifiedVersion") ?? "" }
+        set { defaults.set(newValue, forKey: "notifiedVersion") }
+    }
+
     private func decode<T: Decodable>(_ key: String) -> T? {
         defaults.data(forKey: key).flatMap { try? JSONDecoder().decode(T.self, from: $0) }
     }

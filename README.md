@@ -23,6 +23,7 @@ what to do. No telemetry.
 - **Quick Chat** when nothing is selected
 - **Custom commands**, a shortcut per action, a tone per app and a personal dictionary
 - **Gemini** (picks a Flash-Lite model automatically) or **Ollama** for offline use
+- **About** tab with the version, update check and optional daily check
 - **History**, off by default and stored only on your computer
 
 ## Screenshots

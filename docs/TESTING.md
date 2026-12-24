@@ -19,3 +19,4 @@ Once, in any app:
 - [ ] History on: the result appears in Settings
 - [ ] Launch at login after a restart
 - [ ] Ollama with Wi-Fi off
+- [ ] About tab shows the version; Check for Updates answers

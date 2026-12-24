@@ -30,8 +30,11 @@ public class SettingsWindow : Window
         Tab("Actions", ActionsPage());
         Tab("Writing", Writing());
         Tab("History", History());
+        Tab("About", About());
         tabs.SelectedIndex = selected;
     }
+
+    public void ShowAbout() => tabs.SelectedIndex = tabs.Items.Count - 1;
 
     private void Tab(string title, StackPanel page)
     {
@@ -258,6 +261,43 @@ public class SettingsWindow : Window
         page.Children.Add(Ui.Text("Add a running app"));
         page.Children.Add(apps);
         return page;
+    }
+
+    private StackPanel About()
+    {
+        var status = Ui.Text("", 12, Ui.Muted);
+        var download = Ui.Button("Download", () => { }, Ui.Accent, Brushes.White);
+        download.Visibility = Visibility.Collapsed;
+        var page = "";
+        download.Click += (_, _) => App.Open(page);
+        var check = Ui.Button("Check for Updates", async () =>
+        {
+            status.Text = "Checking…";
+            download.Visibility = Visibility.Collapsed;
+            try
+            {
+                if (await App.NewerRelease() is { } release)
+                {
+                    status.Text = $"Version {release.Version} is available.";
+                    page = release.Page;
+                    download.Visibility = Visibility.Visible;
+                }
+                else status.Text = "You're up to date.";
+            }
+            catch (Exception error) { status.Text = $"Couldn't check: {error.Message}"; }
+        });
+        var logo = new System.Windows.Controls.Image { Source = Ui.Icon(), Width = 64, Height = 64, Margin = new Thickness(0, 0, 14, 0) };
+        return Ui.Column(
+            Ui.Row(logo, Ui.Column(Ui.Text("Inkwell", 20, bold: true), Ui.Text($"Version {App.Version}", 13, Ui.Muted), Ui.Text("AI writing help in any app.", 13, Ui.Muted))),
+            Heading("Updates"), Ui.Row(check, download), status,
+            Check("Check automatically once a day", app.Settings.AutoUpdateCheck, value => app.Settings.AutoUpdateCheck = value),
+            Heading("Links"),
+            Ui.Row(Ui.Button("GitHub", () => App.Open(App.Repository)),
+                Ui.Button("Release notes", () => App.Open(App.Repository + "/releases")),
+                Ui.Button("Report a problem", () => App.Open(App.Repository + "/issues/new"))),
+            Heading("Privacy and license"),
+            Ui.Text("No telemetry. Text goes to your chosen model only when you ask. The update check asks GitHub for the latest version and sends none of your text."),
+            Ui.Text("MIT License · © 2026 BalaXDA", 12, Ui.Muted));
     }
 
     private StackPanel History()

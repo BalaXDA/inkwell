@@ -28,6 +28,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuItemValidation {
         }
 
         let menu = NSMenu()
+        menu.addItem(NSMenuItem(title: "About Inkwell", action: #selector(openAbout), keyEquivalent: ""))
         let chatItem = NSMenuItem(title: "Open Chat", action: #selector(openChat), keyEquivalent: "")
         let settingsItem = NSMenuItem(title: "Settings…", action: #selector(openSettings), keyEquivalent: ",")
         let quitItem = NSMenuItem(title: "Quit Inkwell", action: #selector(quit), keyEquivalent: "q")
@@ -65,6 +66,10 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuItemValidation {
 
     @objc private func undoReplacement() {
         coordinator?.undoLastReplacement()
+    }
+
+    @objc private func openAbout() {
+        coordinator?.showAbout()
     }
 
     @objc private func quit() {

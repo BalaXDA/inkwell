@@ -15,6 +15,8 @@ public class App : Application
     private ActionPanel? panel;
     private SettingsWindow? settingsWindow;
     private bool capturing;
+    private string? updatePage;
+    private System.Windows.Threading.DispatcherTimer? updateTimer;
 
     private Forms.ToolStripItem? undo;
     private SelectionContext? lastReplaced;
@@ -67,11 +69,18 @@ public class App : Application
         });
         undo.Enabled = false;
         menu.Items.Add("Settings…", null, (_, _) => ShowSettings());
+        menu.Items.Add("About Inkwell", null, (_, _) => { ShowSettings(); settingsWindow!.ShowAbout(); });
         menu.Items.Add("Check for Updates…", null, (_, _) => CheckForUpdates());
         menu.Items.Add("Quit Inkwell", null, (_, _) => { hotkeys?.Dispose(); tray!.Visible = false; Shutdown(); });
         using var icon = typeof(App).Assembly.GetManifestResourceStream("app.ico")!;
         tray = new Forms.NotifyIcon { Icon = new System.Drawing.Icon(icon), Text = "Inkwell", ContextMenuStrip = menu, Visible = true };
         tray.DoubleClick += (_, _) => ShowSettings();
+        // Only the update notification has a page to open.
+        tray.BalloonTipClicked += (_, _) => { if (updatePage is not null) Open(updatePage); };
+        updateTimer = new() { Interval = TimeSpan.FromHours(1) };
+        updateTimer.Tick += async (_, _) => await Quietly(CheckForUpdatesIfDue());
+        updateTimer.Start();
+        _ = Quietly(CheckForUpdatesIfDue());
 
         hotkeys = new Native.Hotkeys();
         hotkeys.Pressed += OnHotkey;
@@ -187,24 +196,47 @@ public class App : Application
 
     public static void Open(string url) => Process.Start(new ProcessStartInfo(url) { UseShellExecute = true });
 
+    public static string Version => typeof(App).Assembly.GetName().Version!.ToString(3);
+    public const string Repository = "https://github.com/BalaXDA/inkwell";
+
+    /// <summary>The newer release that has a Windows download, or null when up to date.</summary>
+    public static async Task<(string Version, string Page)?> NewerRelease()
+    {
+        using var client = new HttpClient();
+        client.DefaultRequestHeaders.UserAgent.ParseAdd("Inkwell");
+        var release = JsonNode.Parse(await client.GetStringAsync(Releases))!;
+        var tag = release["tag_name"]!.GetValue<string>();
+        var hasWindows = release["assets"]!.AsArray().Any(a => a!["name"]!.GetValue<string>().EndsWith(".exe"));
+        return hasWindows && Versions.IsNewer(tag, Version) ? (tag.TrimStart('v'), release["html_url"]!.GetValue<string>()) : null;
+    }
+
     private async void CheckForUpdates()
     {
         try
         {
-            using var client = new HttpClient();
-            client.DefaultRequestHeaders.UserAgent.ParseAdd("Inkwell");
-            var release = JsonNode.Parse(await client.GetStringAsync(Releases))!;
-            var tag = release["tag_name"]!.GetValue<string>();
-            var hasWindows = release["assets"]!.AsArray().Any(a => a!["name"]!.GetValue<string>().EndsWith(".exe"));
-            var current = typeof(App).Assembly.GetName().Version!.ToString(3);
-            if (!hasWindows || !Versions.IsNewer(tag, current))
-                System.Windows.MessageBox.Show("Inkwell is up to date.", "Inkwell");
-            else if (System.Windows.MessageBox.Show($"Inkwell {tag} is available. Download it?", "Inkwell", MessageBoxButton.YesNo) == MessageBoxResult.Yes)
-                Open(release["html_url"]!.GetValue<string>());
+            if (await NewerRelease() is not { } release)
+                System.Windows.MessageBox.Show($"Inkwell {Version} is up to date.", "Inkwell");
+            else if (System.Windows.MessageBox.Show($"Inkwell {release.Version} is available. Download it?", "Inkwell", MessageBoxButton.YesNo) == MessageBoxResult.Yes)
+                Open(release.Page);
         }
         catch (Exception error)
         {
             System.Windows.MessageBox.Show($"Couldn't check for updates. {error.Message}", "Inkwell");
         }
+    }
+
+    /// <summary>Once a day, shows a notification for a new version, once per version.</summary>
+    private async Task CheckForUpdatesIfDue()
+    {
+        if (!Settings.AutoUpdateCheck || DateTime.UtcNow - Settings.LastUpdateCheck < TimeSpan.FromDays(1)) return;
+        var release = await NewerRelease();
+        Settings.LastUpdateCheck = DateTime.UtcNow;
+        if (release is { } found && found.Version != Settings.NotifiedVersion)
+        {
+            Settings.NotifiedVersion = found.Version;
+            updatePage = found.Page;
+            tray!.ShowBalloonTip(8000, $"Inkwell {found.Version} is available", "Click to download.", Forms.ToolTipIcon.Info);
+        }
+        Save();
     }
 }

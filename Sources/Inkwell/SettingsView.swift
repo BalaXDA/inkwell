@@ -12,11 +12,12 @@ struct SettingsView: View {
     private let timer = Timer.publish(every: 1, on: .main, in: .common).autoconnect()
 
     var body: some View {
-        TabView {
-            page { general }.tabItem { Label("General", systemImage: "gearshape") }
-            page { actions }.tabItem { Label("Actions", systemImage: "wand.and.stars") }
-            page { writing }.tabItem { Label("Writing", systemImage: "character.book.closed") }
-            page { historyList }.tabItem { Label("History", systemImage: "clock") }
+        TabView(selection: $model.tab) {
+            page { general }.tabItem { Label("General", systemImage: "gearshape") }.tag(SettingsTab.general)
+            page { actions }.tabItem { Label("Actions", systemImage: "wand.and.stars") }.tag(SettingsTab.actions)
+            page { writing }.tabItem { Label("Writing", systemImage: "character.book.closed") }.tag(SettingsTab.writing)
+            page { historyList }.tabItem { Label("History", systemImage: "clock") }.tag(SettingsTab.history)
+            page { about }.tabItem { Label("About", systemImage: "info.circle") }.tag(SettingsTab.about)
         }
         .padding(.top, 8)
         .frame(width: 520, height: 620)
@@ -173,6 +174,41 @@ struct SettingsView: View {
                     Button(app.localizedName ?? "App") { model.addTone(for: app) }
                 }
             }
+        }
+    }
+
+    @ViewBuilder
+    private var about: some View {
+        Section {
+            HStack(spacing: 14) {
+                Image(nsImage: NSApp.applicationIconImage)
+                    .resizable()
+                    .frame(width: 64, height: 64)
+                VStack(alignment: .leading, spacing: 3) {
+                    Text("Inkwell").font(.title2.bold())
+                    Text("Version \(model.appVersion)").foregroundStyle(.secondary)
+                    Text("AI writing help in any app.").foregroundStyle(.secondary)
+                }
+            }
+        }
+        Section("Updates") {
+            HStack {
+                Button("Check for Updates") { Task { await model.checkForUpdates() } }
+                Text(model.updateStatus).foregroundStyle(.secondary)
+            }
+            if let page = model.updatePage {
+                Link("Download", destination: page)
+            }
+            Toggle("Check automatically once a day", isOn: $model.autoUpdateCheck)
+        }
+        Section("Links") {
+            Link("GitHub", destination: URL(string: "https://github.com/\(model.repository)")!)
+            Link("Release notes", destination: URL(string: "https://github.com/\(model.repository)/releases")!)
+            Link("Report a problem", destination: URL(string: "https://github.com/\(model.repository)/issues/new")!)
+        }
+        Section("Privacy and license") {
+            Text("No telemetry. Text goes to your chosen model only when you ask. The update check asks GitHub for the latest version and sends none of your text.")
+            Text("MIT License · © 2026 BalaXDA").foregroundStyle(.secondary)
         }
     }
 
