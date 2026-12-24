@@ -61,11 +61,11 @@ public class ActionPanel : Window
             if (e.Key == Key.Enter && custom.Text.Trim().Length > 0)
                 Run(new WritingAction("custom", "Custom", custom.Text.Trim(), ActionKind.Inline));
         };
-        var language = new ComboBox { ItemsSource = Actions.Languages, Width = 120, Margin = new Thickness(8, 0, 0, 0) };
+        var language = new ComboBox { ItemsSource = new[] { "Translate…" }.Concat(Actions.Languages).ToList(), SelectedIndex = 0, Width = 130, Margin = new Thickness(8, 0, 0, 0), VerticalContentAlignment = VerticalAlignment.Center };
         language.ToolTip = "Translate to another language";
         language.SelectionChanged += (_, _) =>
         {
-            if (language.SelectedItem is string name) Run(Actions.Translate(name));
+            if (language.SelectedIndex > 0) Run(Actions.Translate((string)language.SelectedItem));
         };
         var row = new DockPanel();
         DockPanel.SetDock(language, Dock.Right);
