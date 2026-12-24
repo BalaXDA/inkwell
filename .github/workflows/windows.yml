@@ -1,0 +1,41 @@
+name: Windows
+
+on:
+  push:
+    paths: ['windows/**', '.github/workflows/windows.yml']
+  workflow_dispatch:
+
+jobs:
+  build:
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: 8.0.x
+      - name: Test
+        run: dotnet test windows/Inkwell.Tests
+      - name: Build Inkwell.exe
+        run: dotnet publish windows/Inkwell -c Release -r win-x64 --self-contained -p:PublishSingleFile=true -p:IncludeNativeLibrariesForSelfExtract=true -p:EnableCompressionInSingleFile=true -o dist
+      - uses: actions/upload-artifact@v4
+        with:
+          name: Inkwell-windows
+          path: dist/Inkwell.exe
+      - name: Self-test on the desktop
+        shell: pwsh
+        run: |
+          $p = Start-Process dist/Inkwell.exe -ArgumentList '--selftest' -PassThru
+          if (-not $p.WaitForExit(90000)) { $p.Kill(); Write-Error 'self-test timed out' }
+          Get-Content selftest.log -ErrorAction SilentlyContinue
+          if ($p.ExitCode -ne 0) { exit 1 }
+      - name: Screenshots
+        if: always()
+        shell: pwsh
+        run: |
+          $p = Start-Process dist/Inkwell.exe -ArgumentList '--screenshots', 'shots' -PassThru
+          if (-not $p.WaitForExit(90000)) { $p.Kill(); Write-Error 'screenshots timed out' }
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: screenshots
+          path: shots
