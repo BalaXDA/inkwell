@@ -2,23 +2,34 @@
 
 # Inkwell
 
-AI writing help in any Mac app. Select text, press **⌃⌥Space**, pick what to do.
-Native Swift, no third-party dependencies, no telemetry.
+AI writing help on **Mac** and **Windows**. Select text, press the shortcut, pick
+what to do. No telemetry.
+
+| | macOS | Windows (beta) |
+|---|---|---|
+| Download | [Inkwell .dmg](https://github.com/BalaXDA/inkwell/releases/latest) | [Inkwell.exe](https://github.com/BalaXDA/inkwell/releases/latest) |
+| Needs | macOS 14+, Apple Silicon | Windows 10 or 11, 64-bit Intel or AMD |
+| Shortcut | **⌃⌥Space** | **Ctrl+Alt+Space** |
+| Built with | Swift, SwiftUI | C#, WPF |
 
 ## Features
 
 - **Edit in place:** Proofread, Rewrite, Concise, Friendly, Professional, 3 Options, or your own instruction
 - **Show changes** before you replace, then **Refine** or **Explain** the result
+- Keeps **bold, italics and links** where the app supports it
+- **Undo Last Replacement** from the menu bar or tray
 - **Translate** into 16 languages
 - **Summarize, Key Points, Table, Draft Reply**, with follow-up questions
 - **Quick Chat** when nothing is selected
 - **Custom commands**, a shortcut per action, a tone per app and a personal dictionary
 - **Gemini** (picks a Flash-Lite model automatically) or **Ollama** for offline use
-- **History**, off by default and stored only on your Mac
+- **History**, off by default and stored only on your computer
 
 ## Screenshots
 
-Screens are drawn by the app with sample text.
+Screens are drawn by the apps with sample text.
+
+### macOS
 
 | Action bar | Show changes |
 |---|---|
@@ -26,61 +37,84 @@ Screens are drawn by the app with sample text.
 | **Three options** | **Summary with follow-up** |
 | ![Options](docs/images/options.png) | ![Summary](docs/images/summary.png) |
 
-<img src="docs/images/settings.png" alt="Settings" width="420">
+<img src="docs/images/settings.png" alt="macOS settings" width="420">
 
-## Install
+### Windows
 
-Download the `.dmg` from [Releases](https://github.com/BalaXDA/inkwell/releases)
-and drag Inkwell into Applications. It is not notarized, so on first launch open
-**System Settings → Privacy & Security** and choose **Open Anyway**.
+| Action bar | Show changes |
+|---|---|
+| ![Action bar](docs/images/windows/action-bar.png) | ![Show changes](docs/images/windows/show-changes.png) |
+| **Three options** | **Summary with follow-up** |
+| ![Options](docs/images/windows/options.png) | ![Summary](docs/images/windows/summary.png) |
 
-To build it yourself:
+<img src="docs/images/windows/settings.png" alt="Windows settings" width="420">
 
-Needs macOS 14 or later. Building needs only the Xcode Command Line Tools.
+## Install on macOS
+
+1. Download the `.dmg` and drag Inkwell into Applications.
+2. It is not notarized, so on first launch open **System Settings → Privacy &
+   Security** and choose **Open Anyway**.
+3. Grant Accessibility access when asked.
+
+To build it yourself (Xcode Command Line Tools only):
 
 ```bash
 scripts/setup-signing.sh   # once: keeps permissions across rebuilds
 scripts/install.sh         # build and install into Applications
 ```
 
-`scripts/package.sh` makes a `.dmg`. It is not notarized unless you have an
-Apple Developer account (see the script).
+## Install on Windows
+
+1. Download `Inkwell.exe`, put it anywhere and run it. It lives in the tray.
+2. It is not code-signed, so if Windows warns you choose **More info → Run anyway**.
+
+To build it yourself (.NET 8 SDK):
+
+```bash
+dotnet publish windows/Inkwell -c Release -r win-x64 --self-contained -p:PublishSingleFile=true -p:IncludeNativeLibrariesForSelfExtract=true -o dist
+```
 
 ## Setup
 
-1. Grant Accessibility access when asked.
-2. Paste a [Gemini API key](https://aistudio.google.com/apikey) in Settings, or
-   install [Ollama](https://ollama.com/download), run `ollama pull llama3.2` and
-   choose Ollama.
+Paste a [Gemini API key](https://aistudio.google.com/apikey) in Settings, or
+install [Ollama](https://ollama.com/download), run `ollama pull llama3.2` and
+choose Ollama.
 
 ## Use
 
-With text selected, pick an action. **↩** replaces, **Esc** cancels, **⌘Z** undoes.
+With text selected, pick an action. **Enter/↩** replaces, **Esc** cancels.
 
 ## Privacy
 
-- The API key is stored in your Keychain.
+- The API key is stored in the macOS Keychain or Windows Credential Manager.
 - With Gemini, text is sent to Google only when you pick an action or send a
   message. On the free tier, Google uses it to improve its products.
 - Inline edits are sent with `store: false`. Summaries and chats are stored by
   Google for a limited time so follow-ups work.
-- With Ollama, text stays on your Mac.
+- With Ollama, text stays on your computer.
 
 ## Limitations
 
-- Formatting is kept for bold, italics and links where the app copies rich text.
-  Lists and some apps fall back to plain text.
-- Some editors copy the whole line on ⌘C with no selection, so the action bar may
-  appear instead of Quick Chat.
+- **Windows is beta:** it passes automated tests on Windows but has had little
+  hands-on use. Please [report problems](https://github.com/BalaXDA/inkwell/issues).
+- Formatting falls back to plain text in some apps. On Windows the app must copy
+  HTML (most browsers, Word and Outlook do).
+- Undo sends the app's own undo, so anything typed afterwards is undone first.
+- Windows: Inkwell can't type into apps running as administrator, and may not
+  read selections in terminals.
+- Mac: some editors copy the whole line on ⌘C with no selection, so the action
+  bar may appear instead of Quick Chat.
 
 ## Development
 
 ```bash
 swift test
+dotnet test windows/Inkwell.Tests
 swift run Inkwell --screenshots docs/images && swift scripts/make-banner.swift
 ```
 
-Manual checks are listed in [docs/TESTING.md](docs/TESTING.md).
+Windows screenshots come from the GitHub Actions run. Manual checks are listed in
+[docs/TESTING.md](docs/TESTING.md).
 
 ## License
 

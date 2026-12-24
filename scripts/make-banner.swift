@@ -18,8 +18,9 @@ func write(_ text: String, size: CGFloat, weight: NSFont.Weight, y: CGFloat, alp
         .foregroundColor: NSColor.white.withAlphaComponent(alpha)])
 }
 write("Inkwell", size: 108, weight: .bold, y: 300)
-write("AI writing help in any Mac app", size: 36, weight: .medium, y: 240)
-write("Select text. Press ⌃⌥Space. Done.", size: 28, weight: .regular, y: 180, alpha: 0.7)
+write("AI writing help on Mac and Windows", size: 36, weight: .medium, y: 240)
+write("Mac:  ⌃⌥Space", size: 28, weight: .regular, y: 175, alpha: 0.75)
+write("Windows:  Ctrl+Alt+Space", size: 28, weight: .regular, y: 130, alpha: 0.75)
 
 func card(_ name: String, x: CGFloat, y: CGFloat, width: CGFloat) {
     let picture = image(name)
@@ -38,8 +39,14 @@ func card(_ name: String, x: CGFloat, y: CGFloat, width: CGFloat) {
     picture.draw(in: rect)
     NSGraphicsContext.restoreGraphicsState()
 }
+func label(_ text: String, x: CGFloat, y: CGFloat) {
+    (text as NSString).draw(at: NSPoint(x: x, y: y), withAttributes: [
+        .font: NSFont.systemFont(ofSize: 24, weight: .semibold), .foregroundColor: NSColor.white])
+}
+label("macOS", x: 790, y: 745)
 card("action-bar", x: 790, y: 440, width: 700)
-card("show-changes", x: 870, y: 70, width: 440)
+label("Windows", x: 790, y: 370)
+card("windows/action-bar", x: 790, y: 65, width: 700)
 
 try rep.representation(using: .png, properties: [:])!
     .write(to: URL(fileURLWithPath: "docs/images/banner.png"))
