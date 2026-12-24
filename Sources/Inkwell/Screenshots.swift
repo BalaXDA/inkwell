@@ -72,6 +72,10 @@ enum Screenshots {
             refreshModels: { ["gemini-3.5-flash-lite"] })
         model.trusted = true
         save(SettingsView(model: model), to: out, "settings", title: "Inkwell Settings")
+        model.tab = .about
+        model.appVersion = "1.6.0"
+        NSApp.applicationIconImage = NSImage(contentsOfFile: "docs/images/logo.png")
+        save(SettingsView(model: model), to: out, "about", title: "Inkwell Settings")
         defaults.removePersistentDomain(forName: name)
     }
 

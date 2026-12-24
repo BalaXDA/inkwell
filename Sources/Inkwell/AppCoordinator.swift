@@ -28,6 +28,7 @@ final class AppCoordinator: NSObject, NSWindowDelegate {
 
     private var settingsWindow: NSWindow?
     private var welcomeWindow: NSWindow?
+    private weak var settingsModel: SettingsModel?
     private var lastReplacedPID: pid_t?
     var canUndo: Bool { lastReplacedPID != nil }
     private var chatWindows: [NSWindow: ChatSession] = [:]
@@ -45,6 +46,12 @@ final class AppCoordinator: NSObject, NSWindowDelegate {
             showSettings()
         }
         Task { _ = try? await refreshModels() }
+        Task {
+            while true {
+                await checkForUpdatesIfDue()
+                try? await Task.sleep(for: .seconds(3600))
+            }
+        }
     }
 
     func undoLastReplacement() {
@@ -103,6 +110,31 @@ final class AppCoordinator: NSObject, NSWindowDelegate {
         }
     }
 
+    /// Once a day, tells the user about a new version, once per version.
+    private func checkForUpdatesIfDue() async {
+        let repository = Bundle.main.object(forInfoDictionaryKey: "InkwellUpdateRepo") as? String ?? ""
+        guard preferences.autoUpdateCheck, !repository.isEmpty,
+              Date().timeIntervalSince(preferences.lastUpdateCheck ?? .distantPast) > 86_400,
+              let release = try? await UpdateCheck.latestRelease(repository: repository) else { return }
+        preferences.lastUpdateCheck = Date()
+        let current = Bundle.main.object(forInfoDictionaryKey: "CFBundleShortVersionString") as? String ?? "0"
+        guard UpdateCheck.isNewer(release.version, than: current), release.version != preferences.notifiedVersion else { return }
+        preferences.notifiedVersion = release.version
+        let alert = NSAlert()
+        alert.messageText = "Inkwell \(release.version) is available"
+        alert.addButton(withTitle: "Download")
+        alert.addButton(withTitle: "Later")
+        NSApp.activate(ignoringOtherApps: true)
+        if alert.runModal() == .alertFirstButtonReturn {
+            NSWorkspace.shared.open(release.page)
+        }
+    }
+
+    func showAbout() {
+        showSettings()
+        settingsModel?.tab = .about
+    }
+
     func showSettings() {
         if settingsWindow == nil {
             let model = SettingsModel(
@@ -121,6 +153,7 @@ final class AppCoordinator: NSObject, NSWindowDelegate {
             window.delegate = self
             window.center()
             settingsWindow = window
+            settingsModel = model
         }
         NSApp.activate(ignoringOtherApps: true)
         settingsWindow?.makeKeyAndOrderFront(nil)

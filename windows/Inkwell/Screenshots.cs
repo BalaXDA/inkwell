@@ -38,6 +38,9 @@ internal static class Screenshots
             chat.Send("Summarize", "Summarize (selected text)");
             await Save(chat, folder, "summary");
             await Save(new SettingsWindow(app), folder, "settings");
+            var about = new SettingsWindow(app);
+            about.ShowAbout();
+            await Save(about, folder, "about");
             app.Shutdown();
         };
         return app.Run();

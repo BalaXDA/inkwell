@@ -23,6 +23,7 @@ what to do. No telemetry.
 - **Quick Chat** when nothing is selected
 - **Custom commands**, a shortcut per action, a tone per app and a personal dictionary
 - **Gemini** (picks a Flash-Lite model automatically) or **Ollama** for offline use
+- **About** tab with the version, update check and optional daily check
 - **History**, off by default and stored only on your computer
 
 ## Screenshots
@@ -37,7 +38,7 @@ Screens are drawn by the apps with sample text.
 | **Three options** | **Summary with follow-up** |
 | ![Options](docs/images/options.png) | ![Summary](docs/images/summary.png) |
 
-<img src="docs/images/settings.png" alt="macOS settings" width="420">
+<img src="docs/images/settings.png" alt="macOS settings" width="380"> <img src="docs/images/about.png" alt="macOS About" width="380">
 
 ### Windows
 
@@ -47,7 +48,7 @@ Screens are drawn by the apps with sample text.
 | **Three options** | **Summary with follow-up** |
 | ![Options](docs/images/windows/options.png) | ![Summary](docs/images/windows/summary.png) |
 
-<img src="docs/images/windows/settings.png" alt="Windows settings" width="420">
+<img src="docs/images/windows/settings.png" alt="Windows settings" width="380"> <img src="docs/images/windows/about.png" alt="Windows About" width="380">
 
 ## Install on macOS
 

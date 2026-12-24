@@ -3,6 +3,10 @@ import InkwellCore
 import Observation
 import ServiceManagement
 
+enum SettingsTab: Hashable {
+    case general, actions, writing, history, about
+}
+
 /// Settings state; every change is persisted immediately.
 @MainActor
 @Observable
@@ -19,6 +23,13 @@ final class SettingsModel {
     private let applyShortcuts: () -> Set<String>
     private let refreshModels: () async throws -> [String]
 
+    var tab = SettingsTab.general
+    var appVersion = Bundle.main.object(forInfoDictionaryKey: "CFBundleShortVersionString") as? String ?? "dev"
+    var updateStatus = ""
+    private(set) var updatePage: URL?
+    var autoUpdateCheck: Bool {
+        didSet { preferences.autoUpdateCheck = autoUpdateCheck }
+    }
     var apiKey: String
     var keyStatus = ""
     var modelChoice: String {
@@ -81,6 +92,7 @@ final class SettingsModel {
         self.accessibility = accessibility
         self.applyShortcuts = applyShortcuts
         self.refreshModels = refreshModels
+        autoUpdateCheck = preferences.autoUpdateCheck
         apiKey = (try? keychain.readAPIKey()) ?? ""
         modelChoice = preferences.modelChoice
         autoModel = preferences.autoModel
@@ -97,6 +109,26 @@ final class SettingsModel {
         history = historyStore.entries
         launchAtLogin = SMAppService.mainApp.status == .enabled
         refreshPermission()
+    }
+
+    var repository: String {
+        Bundle.main.object(forInfoDictionaryKey: "InkwellUpdateRepo") as? String ?? "BalaXDA/inkwell"
+    }
+
+    func checkForUpdates() async {
+        updateStatus = "Checking…"
+        updatePage = nil
+        do {
+            let release = try await UpdateCheck.latestRelease(repository: repository)
+            if UpdateCheck.isNewer(release.version, than: appVersion) {
+                updateStatus = "Version \(release.version) is available."
+                updatePage = release.page
+            } else {
+                updateStatus = "You're up to date."
+            }
+        } catch {
+            updateStatus = "Couldn't check: \(error.localizedDescription)"
+        }
     }
 
     func saveKey() {
