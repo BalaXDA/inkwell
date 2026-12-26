@@ -245,8 +245,8 @@ mod imp {
 
     use windows_sys::Win32::Foundation::{HWND, LPARAM, LRESULT, WPARAM};
     use windows_sys::Win32::System::LibraryLoader::GetModuleHandleW;
-    use windows_sys::Win32::UI::Controls::{EM_CANUNDO, EM_SETSEL, EM_UNDO};
-    use windows_sys::Win32::UI::Input::KeyboardAndMouse::{SetFocus, VK_CONTROL, VK_Z};
+    use windows_sys::Win32::UI::Controls::{EM_CANUNDO, EM_SETSEL};
+    use windows_sys::Win32::UI::Input::KeyboardAndMouse::{SetFocus, VK_Z};
     use windows_sys::Win32::UI::WindowsAndMessaging::{
         CS_HREDRAW, CS_VREDRAW, CallWindowProcW, CreateWindowExW, DefWindowProcW, DispatchMessageW,
         EN_CHANGE, ES_AUTOVSCROLL, ES_MULTILINE, ES_WANTRETURN, GWLP_WNDPROC, GetForegroundWindow,
@@ -264,9 +264,8 @@ mod imp {
     static ORIGINAL_EDIT_PROC: AtomicIsize = AtomicIsize::new(0);
     static TICKS: AtomicU32 = AtomicU32::new(0);
     static SELECTED: AtomicU32 = AtomicU32::new(0);
-    /// Whether Ctrl is down, tracked from the edit control's own key messages.
-    static CTRL_HELD: AtomicU32 = AtomicU32::new(0);
-    /// 1 after an undo was carried out, 2 if Ctrl+Z arrived with nothing to undo.
+    /// 1 once Z was released while the control still had something to undo,
+    /// 2 if it had nothing, 0 if the keystroke never arrived.
     static UNDO_STATE: AtomicU32 = AtomicU32::new(0);
 
     fn wide(value: &str) -> Vec<u16> {
@@ -290,16 +289,15 @@ mod imp {
         }
     }
 
-    /// Records how the undo shortcut was handled, next to the text file, so a
-    /// failed self-test can say whether Ctrl+Z arrived and whether the edit
-    /// control had anything to undo.
+    /// Records what the edit control saw when Z was released, next to the text
+    /// file, so a failed self-test can say whether the keystroke arrived and
+    /// whether the control had anything to undo.
     fn write_undo_report() {
         if let Some(path) = OUTPUT.get() {
             let text = edit_text(EDIT.load(Ordering::SeqCst) as HWND);
             let report = format!(
-                "undo_state={} ctrl_held={} text={:?}\n",
+                "undo_state={} text={:?}\n",
                 UNDO_STATE.load(Ordering::SeqCst),
-                CTRL_HELD.load(Ordering::SeqCst),
                 text
             );
             let _ = std::fs::write(
@@ -309,12 +307,12 @@ mod imp {
         }
     }
 
-    /// Handles Ctrl+Z inside the edit control, which a plain EDIT does not do.
+    /// Observes Ctrl+Z inside the edit control without handling it.
     ///
-    /// The modifier is tracked from the control's own key messages rather than
-    /// `GetKeyState`: synthetic input (`keybd_event`) can deliver Ctrl and Z in
-    /// one batch, so the thread-local key state is not guaranteed to be updated
-    /// yet when the Z message is dispatched.
+    /// A Win32 edit control undoes on its own: `TranslateMessage` turns the
+    /// keystroke into a `WM_CHAR` 0x1A, which the control acts on. Sending
+    /// `EM_UNDO` here as well would undo twice and end up as a redo, so this
+    /// only records what the control had to undo, for the failure message.
     unsafe extern "system" fn edit_proc(
         hwnd: HWND,
         msg: u32,
@@ -322,24 +320,17 @@ mod imp {
         lparam: LPARAM,
     ) -> LRESULT {
         unsafe {
-            const WM_KEYDOWN: u32 = 0x0100;
             const WM_KEYUP: u32 = 0x0101;
-            if msg == WM_KEYDOWN && wparam == VK_CONTROL as usize {
-                CTRL_HELD.store(1, Ordering::SeqCst);
-            } else if msg == WM_KEYUP && wparam == VK_CONTROL as usize {
-                CTRL_HELD.store(0, Ordering::SeqCst);
-            } else if msg == WM_KEYUP
-                && wparam == VK_Z as usize
-                && CTRL_HELD.load(Ordering::SeqCst) != 0
-            {
-                let had_undo = SendMessageW(hwnd, EM_CANUNDO, 0, 0) != 0;
-                if had_undo {
-                    SendMessageW(hwnd, EM_UNDO, 0, 0);
-                }
-                UNDO_STATE.store(if had_undo { 1 } else { 2 }, Ordering::SeqCst);
-                write_output();
+            if msg == WM_KEYUP && wparam == VK_Z as usize {
+                UNDO_STATE.store(
+                    if SendMessageW(hwnd, EM_CANUNDO, 0, 0) != 0 {
+                        1
+                    } else {
+                        2
+                    },
+                    Ordering::SeqCst,
+                );
                 write_undo_report();
-                return 0;
             }
             let original: WNDPROC = std::mem::transmute(ORIGINAL_EDIT_PROC.load(Ordering::SeqCst));
             CallWindowProcW(original, hwnd, msg, wparam, lparam)
