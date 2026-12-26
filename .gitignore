@@ -3,3 +3,13 @@ build/
 .DS_Store
 windows/**/bin/
 windows/**/obj/
+
+# Inkwell 2.0 (Rust / Tauri)
+/rust/target/
+/rust/ui/node_modules/
+/rust/ui/dist/
+/rust/src-tauri/gen/schemas/
+selftest.log
+
+# Local design references (Stitch exports, not shipped)
+/design/

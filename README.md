@@ -12,6 +12,14 @@ what to do. No telemetry.
 | Shortcut | **⌃⌥Space** | **Ctrl+Alt+Space** |
 | Built with | Swift, SwiftUI | C#, WPF |
 
+> **Inkwell 2.0 beta:** the same app is being rebuilt in Rust (Tauri 2) so one
+> codebase drives both systems. It keeps the feature set above, adds a System /
+> Light / Dark theme and a refreshed look. The beta is built from the `v2`
+> branch and published as pre-releases on the
+> [releases page](https://github.com/BalaXDA/inkwell/releases). 1.6 stays the
+> stable download until 2.0 is proven; building 2.0 is described under
+> [Development](#development).
+
 ## Features
 
 - **Edit in place:** Proofread, Rewrite, Concise, Friendly, Professional, 3 Options, or your own instruction
@@ -108,6 +116,8 @@ With text selected, pick an action. **Enter/↩** replaces, **Esc** cancels.
 
 ## Development
 
+Inkwell 1.6 (Swift / WPF):
+
 ```bash
 swift test
 dotnet test windows/Inkwell.Tests
@@ -116,6 +126,25 @@ swift run Inkwell --screenshots docs/images && swift scripts/make-banner.swift
 
 Windows screenshots come from the GitHub Actions run. Manual checks are listed in
 [docs/TESTING.md](docs/TESTING.md).
+
+Inkwell 2.0 (Rust / Tauri) lives under `rust/` and needs Rust stable, Node 22
+and the [Tauri prerequisites](https://v2.tauri.app/start/prerequisites/) for
+your system:
+
+```bash
+cd rust/ui && npm ci          # once
+cd .. && cargo test --workspace
+cargo run -p inkwell-selftest # real clipboard, credential and selection checks
+npm --prefix ui run tauri dev
+npm --prefix ui run tauri build -- --bundles dmg   # or `nsis` on Windows
+```
+
+`inkwell-selftest` asks for Accessibility permission on macOS when it checks
+another app's selection; the other checks still run without it. The CI workflow
+`.github/workflows/rust.yml` runs the tests, the self-test and the installers on
+macOS and Windows, and publishes a pre-release for `v2*` tags. The UI can also
+be previewed without Tauri through `rust/ui/mock.html` (see
+`rust/ui/src/mock.ts`).
 
 ## License
 
