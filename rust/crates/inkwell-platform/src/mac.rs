@@ -32,8 +32,8 @@ use objc2_app_kit::{
     NSWorkspace,
 };
 use objc2_foundation::{
-    NSArray, NSAttributedString, NSAttributedStringKey, NSData, NSDictionary,
-    NSMutableAttributedString, NSMutableDictionary, NSRange, NSString,
+    NSArray, NSAttributedString, NSAttributedStringKey, NSData, NSDate, NSDictionary,
+    NSMutableAttributedString, NSMutableDictionary, NSRange, NSRunLoop, NSString,
 };
 
 use inkwell_core::diff::{DiffKind, segments};
@@ -365,7 +365,8 @@ pub fn replace_selection(
     };
 
     activate(&app);
-    sleep(Duration::from_millis(110));
+    // Give the handoff up to 110ms to land, returning as soon as it has.
+    wait_while_pumping(110, || frontmost_pid() == Some(pid));
 
     // Formatted text has to be pasted; plain text goes through Accessibility.
     if keep_formatting && paste_formatted(text, context) {
@@ -409,6 +410,33 @@ fn activate(app: &NSRunningApplication) {
         NSApplication::sharedApplication(mtm).yieldActivationToApplication(app);
     }
     app.activateWithOptions(NSApplicationActivationOptions::empty());
+}
+
+/// Waits for about `millis` while keeping the main run loop running.
+///
+/// The activation request made by [`activate`] is delivered by this process's
+/// own main run loop. A blocking `thread::sleep` right after it freezes that
+/// loop, so the request sits undelivered until the sleep is over and any
+/// "is the target in front yet?" check made straight afterwards reads stale
+/// state. Servicing the loop here lets the handoff land inside the wait.
+/// Returns early once `done` holds. Must be called on the main thread.
+fn wait_while_pumping(millis: u64, done: impl Fn() -> bool) {
+    let deadline = Duration::from_millis(millis);
+    let start = std::time::Instant::now();
+    let step = Duration::from_millis(10);
+    while !done() {
+        let remaining = deadline.saturating_sub(start.elapsed());
+        if remaining.is_zero() {
+            return;
+        }
+        let slice = remaining.min(step).as_secs_f64();
+        if MainThreadMarker::new().is_none() {
+            // Off the main thread the main loop can't be serviced here.
+            sleep(step);
+            continue;
+        }
+        NSRunLoop::mainRunLoop().runUntilDate(&NSDate::dateWithTimeIntervalSinceNow(slice));
+    }
 }
 
 fn paste_plain(text: &str, target_pid: i32) -> bool {
@@ -627,13 +655,28 @@ fn apply_rich_edit(
 }
 
 /// Sends ⌘Z to the app, undoing the replacement unless more was typed since.
+/// Builds a context that names a process but no accessibility element.
+///
+/// Only the process-targeted operations (`undo_last`) work with it. It exists
+/// so the desktop self-test can exercise those operations against a helper
+/// window without going through selection capture.
+#[doc(hidden)]
+pub fn context_for_process(pid: i32) -> SelectionContext {
+    SelectionContext {
+        original_text: String::new(),
+        app_id: String::new(),
+        app_name: String::new(),
+        target: Target { pid, element: None },
+    }
+}
+
 pub fn undo_last(context: &SelectionContext) {
     let pid = context.target.pid;
     let Some(app) = NSRunningApplication::runningApplicationWithProcessIdentifier(pid) else {
         return;
     };
     activate(&app);
-    sleep(Duration::from_millis(200));
+    wait_while_pumping(200, || frontmost_pid() == Some(pid));
     if frontmost_pid() == Some(pid) {
         post_command_key(6); // Z
     }

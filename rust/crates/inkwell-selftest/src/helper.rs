@@ -26,22 +26,28 @@ pub fn allow_foreground(pid: u32) {
 pub fn allow_foreground(pid: u32) {
     use objc2::MainThreadMarker;
     use objc2_app_kit::{NSApplication, NSApplicationActivationOptions, NSRunningApplication};
+    use objc2_foundation::{NSDate, NSRunLoop};
     let Some(mtm) = MainThreadMarker::new() else {
         return;
     };
+    let app = NSApplication::sharedApplication(mtm);
     if let Some(helper) = NSRunningApplication::runningApplicationWithProcessIdentifier(pid as i32)
     {
-        NSApplication::sharedApplication(mtm).yieldActivationToApplication(&helper);
+        app.yieldActivationToApplication(&helper);
         helper.activateWithOptions(NSApplicationActivationOptions::empty());
     }
+    // The yield is a request that this process's own main run loop has to
+    // deliver to the window server. Servicing the loop here is what makes the
+    // handoff take effect; without it the request sits undelivered while the
+    // caller sleeps and the helper never comes forward.
+    NSRunLoop::mainRunLoop().runUntilDate(&NSDate::dateWithTimeIntervalSinceNow(0.05));
 }
 
 /// Prepares the driver to hand the foreground to the helper. Call once, on the
 /// main thread, before the helper starts.
 ///
-/// The yield is only honoured when it comes from an app that has finished
-/// launching, so the driver's `NSApplication` is brought to that point here
-/// instead of part-way through, on every retry.
+/// Creates the driver's `NSApplication` (no dock icon) so that
+/// [`allow_foreground`] has an application to yield from.
 #[cfg(target_os = "macos")]
 pub fn prepare_to_yield() {
     use objc2::MainThreadMarker;

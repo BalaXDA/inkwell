@@ -12,8 +12,8 @@ serde.workspace = true
 [target.'cfg(target_os = "macos")'.dependencies]
 objc2 = "0.6"
 objc2-foundation = { version = "0.3", features = [
-  "NSArray", "NSAttributedString", "NSData", "NSDictionary", "NSRange", "NSString", "NSURL",
-  "NSObject", "NSValue", "NSEnumerator", "NSAttributedString"
+  "NSArray", "NSAttributedString", "NSData", "NSDate", "NSDictionary", "NSRange", "NSRunLoop",
+  "NSString", "NSURL", "NSObject", "NSValue", "NSEnumerator"
 ] }
 objc2-app-kit = { version = "0.3", features = [
   "NSPasteboard", "NSPasteboardItem", "NSRunningApplication", "NSWorkspace", "NSScreen",

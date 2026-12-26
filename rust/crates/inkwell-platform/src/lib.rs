@@ -52,8 +52,9 @@ pub fn key_storage_name() -> &'static str {
 mod mac;
 #[cfg(target_os = "macos")]
 pub use mac::{
-    accessibility_supported, capture_selection, copy_to_clipboard, is_accessibility_trusted,
-    open_accessibility_settings, read_clipboard_text, replace_selection, running_apps, undo_last,
+    accessibility_supported, capture_selection, context_for_process, copy_to_clipboard,
+    is_accessibility_trusted, open_accessibility_settings, read_clipboard_text, replace_selection,
+    running_apps, undo_last,
 };
 
 #[cfg(target_os = "windows")]

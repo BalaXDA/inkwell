@@ -7,6 +7,7 @@
 //! same code the app uses. On macOS the selection checks are skipped unless
 //! the terminal running the test has Accessibility permission.
 
+mod fgprobe;
 mod helper;
 
 use std::fs;
@@ -70,6 +71,12 @@ impl Report {
 
 fn main() {
     let args: Vec<String> = std::env::args().skip(1).collect();
+    if args.first().map(String::as_str) == Some("--fgprobe") {
+        fgprobe::run();
+    }
+    if args.first().map(String::as_str) == Some("--fgprobe-undo") {
+        fgprobe::run_undo();
+    }
     if args.first().map(String::as_str) == Some("--helper-window") {
         match args.get(1) {
             Some(path) => helper::run(path),
