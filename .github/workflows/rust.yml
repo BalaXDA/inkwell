@@ -105,7 +105,15 @@ jobs:
           GH_TOKEN: ${{ github.token }}
         run: |
           ls -l dist
+          # The installers keep their bundle subfolder (dist/dmg, dist/nsis).
+          # Upload the files, not the directories.
+          shopt -s nullglob
+          files=(dist/dmg/*.dmg dist/nsis/*.exe)
+          if [ "${#files[@]}" -ne 2 ]; then
+            echo "expected one .dmg and one .exe, found ${#files[@]}: ${files[*]:-none}" >&2
+            exit 1
+          fi
           gh release view "$GITHUB_REF_NAME" --repo "$GITHUB_REPOSITORY" >/dev/null 2>&1 ||
             gh release create "$GITHUB_REF_NAME" --repo "$GITHUB_REPOSITORY" \
               --title "Inkwell ${GITHUB_REF_NAME#v} (beta)" --prerelease --generate-notes
-          gh release upload "$GITHUB_REF_NAME" dist/* --repo "$GITHUB_REPOSITORY" --clobber
+          gh release upload "$GITHUB_REF_NAME" "${files[@]}" --repo "$GITHUB_REPOSITORY" --clobber
