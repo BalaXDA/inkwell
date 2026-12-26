@@ -23,10 +23,15 @@ jobs:
             os: macos-15
             bundle: dmg
             artifact: Inkwell-macOS
+            # Ad-hoc identity. Without a signature macOS reports a downloaded
+            # app as "damaged"; ad-hoc signing seals the bundle so the user
+            # only sees "unidentified developer", which "Open Anyway" clears.
+            signing_identity: "-"
           - name: Windows
             os: windows-latest
             bundle: nsis
             artifact: Inkwell-Windows
+            signing_identity: ""
     runs-on: ${{ matrix.os }}
     defaults:
       run:
@@ -66,7 +71,34 @@ jobs:
 
       - name: Build app and installer
         working-directory: rust
+        env:
+          APPLE_SIGNING_IDENTITY: ${{ matrix.signing_identity }}
         run: node ./ui/node_modules/@tauri-apps/cli/tauri.js build --bundles ${{ matrix.bundle }} --ci
+
+      - name: Verify the macOS app signature
+        if: runner.os == 'macOS'
+        # Gatekeeper evaluates the signature on first launch. A bundle without a
+        # seal opens as "damaged and can't be opened" and no user setting fixes
+        # that, so refuse to ship it. This is the check that action failed on.
+        run: |
+          shopt -s nullglob
+          dmgs=(target/release/bundle/dmg/*.dmg)
+          if [ "${#dmgs[@]}" -ne 1 ]; then
+            echo "expected one .dmg, found ${#dmgs[@]}" >&2
+            exit 1
+          fi
+          mount="$(mktemp -d)"
+          hdiutil attach "${dmgs[0]}" -nobrowse -readonly -mountpoint "$mount" >/dev/null
+          trap 'hdiutil detach "$mount" >/dev/null' EXIT
+          app="$mount/Inkwell.app"
+          echo "signature:" $(codesign -dvv "$app" 2>&1 | grep -E '^Signature|Sealed Resources' | tr '\n' ' ')
+          if ! codesign --verify --deep --strict --verbose=2 "$app"; then
+            echo "::error::the app bundle is not sealed; a downloaded build would open as 'damaged'. Not uploading."
+            hdiutil detach "$mount" >/dev/null
+            exit 1
+          fi
+          echo "signature verified: the bundle is sealed"
+          hdiutil detach "$mount" >/dev/null
 
       - name: Upload installer
         uses: actions/upload-artifact@v4
