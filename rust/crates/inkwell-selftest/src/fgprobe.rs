@@ -4,9 +4,9 @@
 use std::process::{Command, Stdio};
 use std::time::{Duration, Instant};
 
-use super::{SAMPLE, helper};
-use inkwell_platform as platform;
+use super::helper;
 
+#[cfg(target_os = "macos")]
 /// `--fgprobe-undo`: drives the *production* `undo_last` against the helper
 /// while another app holds the foreground, on the main thread as Tauri does.
 ///
@@ -15,6 +15,10 @@ use inkwell_platform as platform;
 /// of the production path: the target ends up in front, and the key event was
 /// only posted once it was.
 pub fn run_undo() -> ! {
+    use inkwell_platform as platform;
+
+    use super::SAMPLE;
+
     let exe = std::env::current_exe().expect("current exe");
     let dir = std::env::temp_dir().join("inkwell-fgprobe-undo");
     let _ = std::fs::create_dir_all(&dir);

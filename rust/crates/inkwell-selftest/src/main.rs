@@ -74,6 +74,7 @@ fn main() {
     if args.first().map(String::as_str) == Some("--fgprobe") {
         fgprobe::run();
     }
+    #[cfg(target_os = "macos")]
     if args.first().map(String::as_str) == Some("--fgprobe-undo") {
         fgprobe::run_undo();
     }
