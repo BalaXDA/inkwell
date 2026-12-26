@@ -1,0 +1,24 @@
+[package]
+name = "inkwell-core"
+version.workspace = true
+edition.workspace = true
+authors.workspace = true
+license.workspace = true
+
+[features]
+default = ["network"]
+network = ["dep:reqwest", "dep:tokio", "dep:tokio-util", "dep:futures-util"]
+
+[dependencies]
+serde.workspace = true
+serde_json.workspace = true
+thiserror.workspace = true
+uuid.workspace = true
+regex = "1"
+similar = "2"
+pulldown-cmark = "0.13"
+html-escape = "0.2"
+tokio = { workspace = true, optional = true }
+tokio-util = { workspace = true, optional = true }
+reqwest = { workspace = true, optional = true }
+futures-util = { version = "0.3", optional = true }

@@ -1,0 +1,36 @@
+[package]
+name = "inkwell-platform"
+version.workspace = true
+edition.workspace = true
+authors.workspace = true
+license.workspace = true
+
+[dependencies]
+inkwell-core = { path = "../inkwell-core", default-features = false }
+serde.workspace = true
+
+[target.'cfg(target_os = "macos")'.dependencies]
+objc2 = "0.6"
+objc2-foundation = { version = "0.3", features = [
+  "NSArray", "NSAttributedString", "NSData", "NSDate", "NSDictionary", "NSRange", "NSRunLoop",
+  "NSString", "NSURL", "NSObject", "NSValue", "NSEnumerator"
+] }
+objc2-app-kit = { version = "0.3", features = [
+  "NSPasteboard", "NSPasteboardItem", "NSRunningApplication", "NSWorkspace", "NSScreen",
+  "NSEvent", "NSApplication", "NSAttributedString", "NSFont"
+] }
+accessibility-sys = "0.2"
+core-foundation = "0.10"
+core-foundation-sys = "0.8"
+core-graphics = "0.25"
+libc = "0.2"
+keyring = { version = "4.2", default-features = false, features = ["v1", "apple-native-keyring-store"] }
+
+[target.'cfg(target_os = "windows")'.dependencies]
+windows-sys = { version = "0.101", features = [
+  "Win32_Foundation", "Win32_System_DataExchange", "Win32_System_Memory",
+  "Win32_System_Threading", "Win32_System_LibraryLoader", "Win32_UI_Input_KeyboardAndMouse",
+  "Win32_UI_WindowsAndMessaging", "Win32_Graphics_Gdi", "Win32_System_SystemInformation",
+  "Win32_Security_Credentials"
+] }
+sysinfo = "0.33"
