@@ -18,7 +18,31 @@ pub fn allow_foreground(pid: u32) {
     }
 }
 
-#[cfg(not(target_os = "windows"))]
+/// On macOS, activation is cooperative: the helper can only come to the front
+/// if the app that currently holds the foreground hands it over. The driver
+/// therefore runs an `NSApplication` of its own (no dock icon) and yields the
+/// active status to the helper, the way macOS 14 and later expect.
+#[cfg(target_os = "macos")]
+pub fn allow_foreground(pid: u32) {
+    use objc2::MainThreadMarker;
+    use objc2_app_kit::{NSApplication, NSApplicationActivationPolicy, NSRunningApplication};
+    let Some(mtm) = MainThreadMarker::new() else {
+        return;
+    };
+    let app = NSApplication::sharedApplication(mtm);
+    if app.activationPolicy() != NSApplicationActivationPolicy::Accessory {
+        app.setActivationPolicy(NSApplicationActivationPolicy::Accessory);
+    }
+    // Pump pending events so the policy change and the yield take effect.
+    app.finishLaunching();
+    if let Some(helper) = NSRunningApplication::runningApplicationWithProcessIdentifier(pid as i32)
+    {
+        app.yieldActivationToApplication(&helper);
+        helper.activateWithOptions(objc2_app_kit::NSApplicationActivationOptions::empty());
+    }
+}
+
+#[cfg(not(any(target_os = "windows", target_os = "macos")))]
 pub fn allow_foreground(_pid: u32) {}
 
 /// Whether the given process currently owns the frontmost window.
@@ -221,10 +245,8 @@ mod imp {
 
     use windows_sys::Win32::Foundation::{HWND, LPARAM, LRESULT, WPARAM};
     use windows_sys::Win32::System::LibraryLoader::GetModuleHandleW;
-    use windows_sys::Win32::UI::Controls::{EM_SETSEL, EM_UNDO};
-    use windows_sys::Win32::UI::Input::KeyboardAndMouse::{
-        GetKeyState, SetFocus, VK_CONTROL, VK_Z,
-    };
+    use windows_sys::Win32::UI::Controls::{EM_CANUNDO, EM_SETSEL, EM_UNDO};
+    use windows_sys::Win32::UI::Input::KeyboardAndMouse::{SetFocus, VK_CONTROL, VK_Z};
     use windows_sys::Win32::UI::WindowsAndMessaging::{
         CS_HREDRAW, CS_VREDRAW, CallWindowProcW, CreateWindowExW, DefWindowProcW, DispatchMessageW,
         EN_CHANGE, ES_AUTOVSCROLL, ES_MULTILINE, ES_WANTRETURN, GWLP_WNDPROC, GetForegroundWindow,
@@ -242,6 +264,10 @@ mod imp {
     static ORIGINAL_EDIT_PROC: AtomicIsize = AtomicIsize::new(0);
     static TICKS: AtomicU32 = AtomicU32::new(0);
     static SELECTED: AtomicU32 = AtomicU32::new(0);
+    /// Whether Ctrl is down, tracked from the edit control's own key messages.
+    static CTRL_HELD: AtomicU32 = AtomicU32::new(0);
+    /// 1 after an undo was carried out, 2 if Ctrl+Z arrived with nothing to undo.
+    static UNDO_STATE: AtomicU32 = AtomicU32::new(0);
 
     fn wide(value: &str) -> Vec<u16> {
         value.encode_utf16().chain(std::iter::once(0)).collect()
@@ -264,7 +290,31 @@ mod imp {
         }
     }
 
+    /// Records how the undo shortcut was handled, next to the text file, so a
+    /// failed self-test can say whether Ctrl+Z arrived and whether the edit
+    /// control had anything to undo.
+    fn write_undo_report() {
+        if let Some(path) = OUTPUT.get() {
+            let text = edit_text(EDIT.load(Ordering::SeqCst) as HWND);
+            let report = format!(
+                "undo_state={} ctrl_held={} text={:?}\n",
+                UNDO_STATE.load(Ordering::SeqCst),
+                CTRL_HELD.load(Ordering::SeqCst),
+                text
+            );
+            let _ = std::fs::write(
+                std::path::Path::new(path).with_extension("undo.txt"),
+                report,
+            );
+        }
+    }
+
     /// Handles Ctrl+Z inside the edit control, which a plain EDIT does not do.
+    ///
+    /// The modifier is tracked from the control's own key messages rather than
+    /// `GetKeyState`: synthetic input (`keybd_event`) can deliver Ctrl and Z in
+    /// one batch, so the thread-local key state is not guaranteed to be updated
+    /// yet when the Z message is dispatched.
     unsafe extern "system" fn edit_proc(
         hwnd: HWND,
         msg: u32,
@@ -272,11 +322,23 @@ mod imp {
         lparam: LPARAM,
     ) -> LRESULT {
         unsafe {
-            if msg == 0x0100 // WM_KEYDOWN
+            const WM_KEYDOWN: u32 = 0x0100;
+            const WM_KEYUP: u32 = 0x0101;
+            if msg == WM_KEYDOWN && wparam == VK_CONTROL as usize {
+                CTRL_HELD.store(1, Ordering::SeqCst);
+            } else if msg == WM_KEYUP && wparam == VK_CONTROL as usize {
+                CTRL_HELD.store(0, Ordering::SeqCst);
+            } else if msg == WM_KEYUP
                 && wparam == VK_Z as usize
-                && (GetKeyState(VK_CONTROL as i32) as u16 & 0x8000) != 0
+                && CTRL_HELD.load(Ordering::SeqCst) != 0
             {
-                SendMessageW(hwnd, EM_UNDO, 0, 0);
+                let had_undo = SendMessageW(hwnd, EM_CANUNDO, 0, 0) != 0;
+                if had_undo {
+                    SendMessageW(hwnd, EM_UNDO, 0, 0);
+                }
+                UNDO_STATE.store(if had_undo { 1 } else { 2 }, Ordering::SeqCst);
+                write_output();
+                write_undo_report();
                 return 0;
             }
             let original: WNDPROC = std::mem::transmute(ORIGINAL_EDIT_PROC.load(Ordering::SeqCst));

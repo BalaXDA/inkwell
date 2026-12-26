@@ -389,9 +389,17 @@ fn exercise_selection(text_path: &Path, helper_pid: u32) -> SelectionOutcome {
         ));
         return outcome;
     }
-    if !wait_until(Duration::from_secs(8), || helper::is_frontmost(helper_pid)) {
-        outcome.capture = Err("the helper window didn't come to the front".into());
-        return outcome;
+    // Keep handing the foreground to the helper until it takes it. On macOS
+    // the first request can land before the helper has finished launching,
+    // and on Windows the helper is allowed to call SetForegroundWindow.
+    let deadline = Instant::now() + Duration::from_secs(10);
+    while !helper::is_frontmost(helper_pid) {
+        if Instant::now() >= deadline {
+            outcome.capture = Err("the helper window didn't come to the front".into());
+            return outcome;
+        }
+        helper::allow_foreground(helper_pid);
+        sleep(Duration::from_millis(150));
     }
     sleep(Duration::from_millis(500));
 
@@ -450,10 +458,18 @@ fn exercise_selection(text_path: &Path, helper_pid: u32) -> SelectionOutcome {
         if wait_until(Duration::from_secs(3), || read_text(text_path) == SAMPLE) {
             outcome.undo = Ok(());
         } else {
+            // Windows: the helper records how it handled the shortcut.
+            let undo_report = text_path.with_extension("undo.txt");
+            let detail = if undo_report.exists() {
+                format!(" ({})", read_text(&undo_report).trim())
+            } else {
+                String::new()
+            };
             outcome.undo = Err(format!(
-                "helper text is {:?}, expected {SAMPLE:?}",
+                "helper text is {:?}, expected {SAMPLE:?}{detail}",
                 read_text(text_path)
             ));
+            let _ = fs::remove_file(&undo_report);
         }
     }
     outcome
