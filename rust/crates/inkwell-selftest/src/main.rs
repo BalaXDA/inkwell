@@ -317,6 +317,9 @@ fn selection_checks(report: &mut Report) {
 
     let dir = temp_dir("selection");
     let text_path = dir.join("target.txt");
+    // Bring the driver's own application to the point where macOS honours a
+    // cooperative yield, once, before the helper starts asking for the front.
+    helper::prepare_to_yield();
     let outcome = match std::env::current_exe() {
         Ok(executable) => {
             match Command::new(executable)
@@ -391,8 +394,11 @@ fn exercise_selection(text_path: &Path, helper_pid: u32) -> SelectionOutcome {
     }
     // Keep handing the foreground to the helper until it takes it. On macOS
     // the first request can land before the helper has finished launching,
-    // and on Windows the helper is allowed to call SetForegroundWindow.
-    let deadline = Instant::now() + Duration::from_secs(10);
+    // and on Windows the helper is allowed to call SetForegroundWindow. The
+    // helper asks for activation on its own side as well, until it is in front.
+    // The helper gives up after 15 seconds; outlast it so it never stops asking
+    // while this side is still willing to hand the foreground over.
+    let deadline = Instant::now() + Duration::from_secs(20);
     while !helper::is_frontmost(helper_pid) {
         if Instant::now() >= deadline {
             outcome.capture = Err("the helper window didn't come to the front".into());

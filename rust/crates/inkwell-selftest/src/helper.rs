@@ -25,25 +25,37 @@ pub fn allow_foreground(pid: u32) {
 #[cfg(target_os = "macos")]
 pub fn allow_foreground(pid: u32) {
     use objc2::MainThreadMarker;
-    use objc2_app_kit::{NSApplication, NSApplicationActivationPolicy, NSRunningApplication};
+    use objc2_app_kit::{NSApplication, NSApplicationActivationOptions, NSRunningApplication};
+    let Some(mtm) = MainThreadMarker::new() else {
+        return;
+    };
+    if let Some(helper) = NSRunningApplication::runningApplicationWithProcessIdentifier(pid as i32)
+    {
+        NSApplication::sharedApplication(mtm).yieldActivationToApplication(&helper);
+        helper.activateWithOptions(NSApplicationActivationOptions::empty());
+    }
+}
+
+/// Prepares the driver to hand the foreground to the helper. Call once, on the
+/// main thread, before the helper starts.
+///
+/// The yield is only honoured when it comes from an app that has finished
+/// launching, so the driver's `NSApplication` is brought to that point here
+/// instead of part-way through, on every retry.
+#[cfg(target_os = "macos")]
+pub fn prepare_to_yield() {
+    use objc2::MainThreadMarker;
+    use objc2_app_kit::{NSApplication, NSApplicationActivationPolicy};
     let Some(mtm) = MainThreadMarker::new() else {
         return;
     };
     let app = NSApplication::sharedApplication(mtm);
-    if app.activationPolicy() != NSApplicationActivationPolicy::Accessory {
-        app.setActivationPolicy(NSApplicationActivationPolicy::Accessory);
-    }
-    // Pump pending events so the policy change and the yield take effect.
+    app.setActivationPolicy(NSApplicationActivationPolicy::Accessory);
     app.finishLaunching();
-    if let Some(helper) = NSRunningApplication::runningApplicationWithProcessIdentifier(pid as i32)
-    {
-        app.yieldActivationToApplication(&helper);
-        helper.activateWithOptions(objc2_app_kit::NSApplicationActivationOptions::empty());
-    }
 }
 
-#[cfg(not(any(target_os = "windows", target_os = "macos")))]
-pub fn allow_foreground(_pid: u32) {}
+#[cfg(not(target_os = "macos"))]
+pub fn prepare_to_yield() {}
 
 /// Whether the given process currently owns the frontmost window.
 #[cfg(target_os = "windows")]
@@ -136,9 +148,37 @@ mod imp {
                     window.makeKeyAndOrderFront(None);
                 }
                 NSApplication::sharedApplication(mtm).activate();
+                // Activation is cooperative on macOS 14 and later, so the
+                // first request can arrive before the driver has yielded. Keep
+                // asking until the window is really in front.
+                request_activation(mtm);
             }
         }
     );
+
+    /// Polls `activate` until this process is frontmost, like an app that was
+    /// just opened. Gives up after a while so a stuck test still finishes.
+    fn request_activation(mtm: MainThreadMarker) {
+        use objc2_app_kit::NSWorkspace;
+        use objc2_foundation::{NSComparisonResult, NSDate, NSRunLoop};
+
+        let app = NSApplication::sharedApplication(mtm);
+        let deadline = NSDate::dateWithTimeIntervalSinceNow(15.0);
+        loop {
+            if NSWorkspace::sharedWorkspace()
+                .frontmostApplication()
+                .is_some_and(|front| front.processIdentifier() == std::process::id() as i32)
+            {
+                return;
+            }
+            if deadline.compare(&NSDate::now()) != NSComparisonResult::Ascending {
+                return;
+            }
+            app.activate();
+            // Let the run loop deliver the window and activation events.
+            NSRunLoop::mainRunLoop().runUntilDate(&NSDate::dateWithTimeIntervalSinceNow(0.1));
+        }
+    }
 
     fn edit_menu(mtm: MainThreadMarker) -> Retained<NSMenuItem> {
         let item = NSMenuItem::new(mtm);
